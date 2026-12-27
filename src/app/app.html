@@ -9,6 +9,15 @@
       {{ t('app.copiaPendiente') }} <button type="button" class="btn" (click)="store.exportBackup()">{{ t('app.hacerCopia') }}</button>
     </div>
   }
+  @if (season(); as s) {
+    <div class="banner" role="status">
+      <span>{{ t('app.temporada', { tag: s.tag, list: s.numbers }) }}</span>
+      <span class="row">
+        <button type="button" class="btn" (click)="showSeason(s.tag)">{{ t('app.verTemporada') }}</button>
+        <button type="button" class="btn" (click)="dismissed.set(true)">{{ t('app.cerrar') }}</button>
+      </span>
+    </div>
+  }
   @if (store.loadError()) {
     <div class="banner" role="alert">{{ store.loadError() }}</div>
   }

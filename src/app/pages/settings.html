@@ -37,6 +37,30 @@
 </section>
 
 <section class="card">
+  <h2>{{ t('ajustes.temporadas.titulo') }}</h2>
+  <p class="muted">{{ t('ajustes.temporadas.nota') }}</p>
+  <ul class="list">
+    @for (s of seasons(); track s.tag) {
+      <li class="row">
+        <span><b>{{ s.tag }}</b> · {{ months[s.from - 1].name }} – {{ months[s.to - 1].name }}</span>
+        <button type="button" class="btn danger" [attr.aria-label]="t('ajustes.temporadas.quitar', { tag: s.tag })" (click)="removeSeason(s.tag)">×</button>
+      </li>
+    }
+  </ul>
+  <label class="field">{{ t('ajustes.temporadas.etiqueta') }}<input #seasonTag list="tags" autocomplete="off" /></label>
+  <datalist id="tags">@for (tag of tags(); track tag) { <option [value]="tag"></option> }</datalist>
+  <div class="cols">
+    <label class="field">{{ t('ajustes.temporadas.desde') }}
+      <select #seasonFrom>@for (m of months; track m.value) { <option [value]="m.value" [selected]="m.value === 12">{{ m.name }}</option> }</select>
+    </label>
+    <label class="field">{{ t('ajustes.temporadas.hasta') }}
+      <select #seasonTo>@for (m of months; track m.value) { <option [value]="m.value">{{ m.name }}</option> }</select>
+    </label>
+  </div>
+  <button type="button" class="btn" (click)="addSeason(seasonTag, seasonFrom.value, seasonTo.value)">{{ t('ajustes.temporadas.anadir') }}</button>
+</section>
+
+<section class="card">
   <h2>{{ t('ajustes.copia.titulo') }}</h2>
   <p>{{ t('ajustes.copia.texto') }}</p>
   <p class="muted">{{ lastBackup() }}</p>

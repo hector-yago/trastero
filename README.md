@@ -7,9 +7,10 @@ PWA para iPhone que dice qué hay en el trastero y dónde está. Sin nube ni ser
 - Bultos numerados con medidas, color, etiquetas y lista de contenido; se colocan arrastrando o tocando el destino y se apilan.
 - Frente de estantería y armario con sus huecos y baldas editables, alzado de cada pared y fotos por bulto.
 - Buscador que ilumina en el plano el bulto y dice cuáles tiene encima.
+- Etiquetas QR (se imprimen y se leen desde la app), cosas fuera con fecha, avisos de temporada y «¿Dónde cabe?».
 - Copia de seguridad ZIP, copias automáticas y tema claro/oscuro. Funciona sin conexión.
 
-Todavía **no** hace: etiquetas QR ni vista 3D.
+Todavía **no** hace: vista 3D.
 
 ## Requisitos
 Node 22.

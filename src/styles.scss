@@ -39,3 +39,9 @@ input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent);
 
 /* Sin marco de foco al tocar formas del plano; con teclado sí se ve. */
 svg :focus:not(:focus-visible) { outline: none; }
+
+/* Imprimir solo las etiquetas. */
+@media print {
+  .no-print, app-root nav, app-root .toasts, app-root .banner { display: none !important; }
+  body { background: white; color: black; }
+}

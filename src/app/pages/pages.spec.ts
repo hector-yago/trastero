@@ -17,7 +17,7 @@ let store: Store;
 let navigate: ReturnType<typeof vi.fn>;
 
 async function setup(doc = emptyRoom([
-  item(1, { name: 'Adornos', tags: ['Navidad'], contents: [{ name: 'Bolas', qty: 20 }], place: at(0, 0, 1) }),
+  item(1, { name: 'Adornos', tags: ['Navidad'], contents: [{ name: 'Bolas', qty: 20, outSince: '' }], place: at(0, 0, 1) }),
   item(2, { name: 'Ropa verano', color: 'blue', place: at(0, 0, 2) }),
   item(3, { name: 'Libros' }),
 ])) {
@@ -220,7 +220,7 @@ describe('Ficha', () => {
     await settle(f);
     await click(f, 'Uno más de Tienda');
     await click(f, 'Guardar');
-    expect(byNumber(4)).toMatchObject({ name: 'Camping', color: 'red', tags: ['Verano'], contents: [{ name: 'Tienda', qty: 2 }], size: { w: 60, d: 45, h: 45 } });
+    expect(byNumber(4)).toMatchObject({ name: 'Camping', color: 'red', tags: ['Verano'], contents: [{ name: 'Tienda', qty: 2, outSince: '' }], size: { w: 60, d: 45, h: 45 } });
     expect(navigate).toHaveBeenCalledWith(['/bultos']);
   });
 

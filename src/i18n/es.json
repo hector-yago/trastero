@@ -13,7 +13,9 @@
     "cerrar": "Cerrar",
     "copiaPendiente": "Hace más de 14 días que no haces una copia.",
     "hacerCopia": "Hacer copia",
-    "cargando": "Cargando…"
+    "cargando": "Cargando…",
+    "temporada": "Temporada de «{tag}»: {list}.",
+    "verTemporada": "Ver"
   },
   "errores": {
     "general": "No se ha podido hacer. Inténtalo de nuevo.",
@@ -94,7 +96,8 @@
     "nada": "Ningún bulto con ese filtro.",
     "cosas": "Cosas: {count}",
     "filtroEtiquetas": "Filtrar por etiqueta",
-    "enSuelo": "En el plano"
+    "enSuelo": "En el plano",
+    "fuera": "Fuera"
   },
   "ficha": {
     "nueva": "Nuevo bulto",
@@ -224,7 +227,17 @@
       "titulo": "Instalar en el iPhone",
       "texto": "En Safari: Compartir → «Añadir a pantalla de inicio». Ábrela siempre desde ese icono."
     },
-    "version": "Versión {version}"
+    "version": "Versión {version}",
+    "temporadas": {
+      "titulo": "Temporadas",
+      "nota": "La app avisa desde el mes anterior de los bultos con esa etiqueta.",
+      "etiqueta": "Etiqueta",
+      "desde": "Desde",
+      "hasta": "Hasta",
+      "anadir": "Guardar temporada",
+      "quitar": "Quitar la temporada {tag}",
+      "quitada": "Temporada quitada."
+    }
   },
   "paredesCortas": {
     "north": "↑",
@@ -242,5 +255,60 @@
     "fondo": "Es más fondo que el mueble o se sale de la balda.",
     "alto": "No cabe en la altura de la balda.",
     "sinBaldas": "Este mueble no tiene baldas."
+  },
+  "fuera": {
+    "titulo": "Cosas fuera",
+    "desde": "Fuera desde el {date}",
+    "nada": "No hay nada fuera del trastero.",
+    "devuelto": "Devuelto",
+    "devolver": "Marcar como devuelto: {name}",
+    "sacar": "Marcar fuera: {name}",
+    "bultoFuera": "Sacar el bulto entero",
+    "bultoDevuelto": "Ha vuelto",
+    "de": "De la #{number} {name}",
+    "bulto": "Bulto entero",
+    "hecho": "Anotado como devuelto."
+  },
+  "cabe": {
+    "titulo": "¿Dónde cabe?",
+    "bulto": "Bulto",
+    "medidas": "Otras medidas",
+    "buscar": "Buscar huecos",
+    "nada": "No encuentro ningún hueco para esas medidas.",
+    "colocar": "Colocar aquí",
+    "colocado": "Colocado.",
+    "suelo": "Suelo: {x}, {y}",
+    "encima": "Encima de {name}",
+    "girado": "girado 90°",
+    "nota": "Huecos estables: en el suelo, en una balda o apoyado por completo sobre algo. Deja libre el paso de la puerta.",
+    "pegado": {
+      "izquierda": "pegado a la izquierda",
+      "derecha": "pegado a la derecha",
+      "arriba": "pegado arriba",
+      "abajo": "pegado abajo"
+    },
+    "desde": {
+      "izquierda": "a {cm} cm de la izquierda",
+      "arriba": "a {cm} cm de arriba"
+    }
+  },
+  "qr": {
+    "etiquetas": "Etiquetas QR",
+    "escanear": "Escanear QR",
+    "nota": "Pega una etiqueta en cada bulto y escanéala desde aquí (la cámara del iPhone no abre la app).",
+    "imprimir": "Imprimir",
+    "imagen": "Guardar como imagen",
+    "ninguna": "Todavía no hay bultos.",
+    "camara": "Abrir la cámara",
+    "parar": "Parar la cámara",
+    "foto": "Leer desde una foto",
+    "apunta": "Apunta al código de la etiqueta.",
+    "sinCamara": "No se puede usar la cámara. Prueba a leerlo desde una foto.",
+    "ajeno": "Ese código no es de Trastero o el bulto ya no existe.",
+    "sinCodigo": "No encuentro ningún código en la foto.",
+    "codigoDe": "Código QR del bulto {number}",
+    "todos": "Todos",
+    "ninguno": "Ninguno",
+    "incluir": "Incluir el bulto {number}"
   }
 }

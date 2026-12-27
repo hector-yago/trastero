@@ -44,7 +44,7 @@ export class PlanPage {
   private readonly foundIn = computed(() => {
     const doc = this.doc();
     const found = this.store.found();
-    return new Set(doc.items.filter((i) => found.has(i.id) && i.place?.level).map((i) => findLevel(doc, i.place!.level)!.furniture.id));
+    return new Set(doc.items.filter((i) => found.has(i.id) && i.place?.level && !i.outSince).map((i) => findLevel(doc, i.place!.level)!.furniture.id));
   });
 
   protected readonly furniture = computed(() => {
@@ -53,7 +53,7 @@ export class PlanPage {
     const found = this.foundIn();
     return doc.furniture.map((f) => {
       const solid = furnitureSolid(f);
-      const count = doc.items.filter((i) => i.place?.level && findLevel(doc, i.place.level)?.furniture.id === f.id).length;
+      const count = doc.items.filter((i) => !i.outSince && i.place?.level && findLevel(doc, i.place.level)?.furniture.id === f.id).length;
       const outside = issues(solid, this.room()).includes('outside');
       return { ...solid, ...(drag?.id === f.id ? { x: drag.rect.x, y: drag.rect.y } : {}), f, outside, count, found: found.has(f.id) };
     });
@@ -85,7 +85,7 @@ export class PlanPage {
       .filter((s) => s.id === selected || s.found);
   });
 
-  protected readonly unplaced = computed(() => this.doc().items.filter((i) => !i.place).sort((a, b) => a.number - b.number));
+  protected readonly unplaced = computed(() => this.doc().items.filter((i) => !i.place && !i.outSince).sort((a, b) => a.number - b.number));
   protected readonly placingItem = computed(() => this.doc().items.find((i) => i.id === this.store.placing()) ?? null);
 
   protected readonly selectedItem = computed(() => this.shapes().find((s) => s.id === this.store.selected()) ?? null);

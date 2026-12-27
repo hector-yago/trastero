@@ -5,7 +5,9 @@ import { footprint, furnitureSolid, layout, snap } from './geometry';
 /** Deja un bulto en (x, y) del espacio indicado, encima de lo que pise. */
 export function moveItem(doc: Doc, id: string, level: string, x: number, y: number): void {
   const item = doc.items.find((i) => i.id === id);
-  if (item) item.place = { level, x, y: level ? 0 : y, rotated: item.place?.rotated ?? false, seq: nextSeq(doc) };
+  if (!item) return;
+  item.place = { level, x, y: level ? 0 : y, rotated: item.place?.rotated ?? false, seq: nextSeq(doc) };
+  item.outSince = '';
 }
 
 /** Posición ajustada para dejar el bulto centrado en `x` (y en `y`, en el suelo). */

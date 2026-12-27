@@ -12,4 +12,11 @@ const v1 = {
   lastBackupAt: '',
 };
 
-export const OLD_DOCS = [[1, 1, v1]];
+const v2 = {
+  ...v1,
+  version: 2,
+  furniture: [{ ...v1.furniture[0], sections: [{ id: 's', w: 90, levels: [{ id: 'l1', h: 45 }] }] }],
+  items: v1.items.map((i) => ({ ...i, photos: [], place: i.place && { ...i.place, level: '' } })),
+};
+
+export const OLD_DOCS = [[1, 1, v1], [2, 2, v2]];

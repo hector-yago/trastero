@@ -37,7 +37,7 @@ for (const [version, dbVersion, doc] of OLD_DOCS) {
   await page.goto(URL_ + 'manifest.webmanifest');
   await page.evaluate(([doc, dbVersion]) => new Promise((resolve, reject) => {
     const req = indexedDB.open('trastero', dbVersion);
-    req.onupgradeneeded = () => ['doc', 'backups'].forEach((n) => req.result.createObjectStore(n));
+    req.onupgradeneeded = () => ['doc', 'backups', ...(dbVersion > 1 ? ['photos'] : [])].forEach((n) => req.result.createObjectStore(n));
     req.onsuccess = () => {
       const tx = req.result.transaction('doc', 'readwrite');
       tx.objectStore('doc').put(doc, 'main');
@@ -57,6 +57,8 @@ for (const scheme of ['light', 'dark']) {
   const ctx = await browser.newContext({ ...devices['iPhone 14'], colorScheme: scheme, serviceWorkers: 'allow' });
   const page = await ctx.newPage();
   const problems = [];
+  // Sin hoja de compartir en el navegador de pruebas: los ficheros se descargan.
+  await ctx.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }); });
   page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(String(e)));
   const shot = (name) => page.screenshot({ path: join(OUT, `${name}-${scheme}.png`) });
@@ -161,6 +163,41 @@ for (const scheme of ['light', 'dark']) {
   await page.waitForSelector('app-elevation g.box');
   await shot('alzado');
   await page.getByRole('button', { name: 'Planta' }).tap();
+
+  // QR real: se fotografía la etiqueta que pinta la app y se le da a leer.
+  await tab('Bultos');
+  await page.locator('a.btn', { hasText: 'Etiquetas QR' }).tap();
+  await page.waitForSelector('.sheet svg');
+  const label = await page.locator('.sheet li svg').first().screenshot();
+  await shot('etiquetas');
+  const [sheet] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Guardar como imagen' }).tap()]);
+  await sheet.saveAs(join(OUT, `hoja-${scheme}.png`));
+  check(`[${scheme}] hoja de etiquetas como imagen`, true);
+  await tab('Plano');
+  await page.locator('a.btn', { hasText: 'Escanear QR' }).tap();
+  const [photo] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Leer desde una foto' }).tap()]);
+  await photo.setFiles({ name: 'etiqueta.png', mimeType: 'image/png', buffer: label });
+  await page.waitForSelector('h1:has-text("Bulto 1")', { timeout: 5000 }).then(
+    () => check(`[${scheme}] leer el QR abre el bulto`, true),
+    () => check(`[${scheme}] leer el QR abre el bulto`, false),
+  );
+
+  // Fuera y devuelto.
+  await page.getByRole('button', { name: 'Sacar el bulto entero' }).tap();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).tap();
+  await page.locator('a.btn', { hasText: 'Cosas fuera (1)' }).tap();
+  await shot('fuera');
+  await page.getByRole('button', { name: 'Devuelto' }).tap();
+  await page.waitForSelector('text=No hay nada fuera');
+  check(`[${scheme}] sacar y devolver`, true);
+
+  // ¿Dónde cabe?
+  await tab('Plano');
+  await page.locator('a.btn', { hasText: '¿Dónde cabe?' }).tap();
+  await page.getByRole('button', { name: 'Buscar huecos' }).tap();
+  await page.waitForSelector('li.card');
+  check(`[${scheme}] propone huecos`, (await page.locator('li.card').count()) > 0);
+  await shot('cabe');
 
   // Sin conexión, con el service worker ya instalado.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));

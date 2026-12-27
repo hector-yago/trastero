@@ -1,0 +1,212 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
+import { App } from '../app';
+import { qrText } from '../core/qr';
+import { MemoryStorage } from '../core/storage';
+import { Store } from '../core/store';
+import { at, emptyRoom, item, shelf } from '../testing';
+import { FitPage } from './fit';
+import { ItemFormPage } from './item-form';
+import { ItemsPage } from './items';
+import { LabelsPage } from './labels';
+import { OutPage } from './out';
+import { ScanPage } from './scan';
+import { SettingsPage } from './settings';
+
+let store: Store;
+let navigate: ReturnType<typeof vi.fn>;
+
+async function setup(doc = emptyRoom([
+  item(1, { name: 'Adornos', tags: ['Navidad'], contents: [{ name: 'Bolas', qty: 20, outSince: '' }], place: at(0, 0, 1) }),
+  item(2, { name: 'Camping', outSince: '2026-08-01' }),
+])) {
+  TestBed.configureTestingModule({ providers: [provideRouter([]), provideServiceWorker('x.js', { enabled: false })] });
+  store = TestBed.inject(Store);
+  const storage = new MemoryStorage();
+  storage.saved = doc;
+  store.useStorage(storage);
+  await store.load();
+  navigate = vi.fn().mockResolvedValue(true);
+  TestBed.inject(Router).navigate = navigate as never;
+}
+
+async function render<T>(type: new () => T, inputs: Record<string, unknown> = {}): Promise<ComponentFixture<T>> {
+  const fixture = TestBed.createComponent(type);
+  for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
+  await fixture.whenStable();
+  return fixture;
+}
+
+const el = (f: ComponentFixture<unknown>) => f.nativeElement as HTMLElement;
+const text = (f: ComponentFixture<unknown>) => el(f).textContent ?? '';
+
+async function settle(f: ComponentFixture<unknown>): Promise<void> {
+  await new Promise((r) => setTimeout(r));
+  await f.whenStable();
+}
+
+async function click(f: ComponentFixture<unknown>, label: string): Promise<void> {
+  const button = [...el(f).querySelectorAll<HTMLElement>('button, a')].find(
+    (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
+  );
+  if (!button) throw new Error('No hay botón ' + label);
+  button.click();
+  await settle(f);
+}
+
+const byNumber = (n: number) => store.doc()!.items.find((i) => i.number === n)!;
+
+describe('Fuera', () => {
+  it('se marca desde la ficha y se devuelve desde la lista', async () => {
+    await setup();
+    const form = await render(ItemFormPage, { id: 'i1' });
+    await click(form, 'Marcar fuera: Bolas');
+    await click(form, 'Sacar el bulto entero');
+    await click(form, 'Guardar');
+    expect(byNumber(1).outSince).not.toBe('');
+    expect(byNumber(1).contents[0].outSince).not.toBe('');
+
+    const list = await render(OutPage);
+    expect(el(list).querySelectorAll('li.card').length).toBe(3);
+    await click(list, 'Devuelto');
+    expect(byNumber(2).outSince).toBe('');
+
+    const again = await render(ItemFormPage, { id: 'i1' });
+    const seq = byNumber(1).place!.seq;
+    await click(again, 'Ha vuelto');
+    await click(again, 'Marcar como devuelto: Bolas');
+    await click(again, 'Guardar');
+    expect(byNumber(1).outSince).toBe('');
+    expect(byNumber(1).place!.seq).toBeGreaterThan(seq);
+  });
+
+  it('se filtra en la lista de bultos', async () => {
+    await setup();
+    const f = await render(ItemsPage);
+    await click(f, 'Fuera');
+    expect(el(f).querySelectorAll('.entry').length).toBe(1);
+    expect(text(f)).toContain('Cosas fuera (1)');
+    await click(f, 'Sin colocar');
+    expect(el(f).querySelectorAll('.entry').length).toBe(0);
+  });
+});
+
+describe('Temporadas', () => {
+  it('se definen en Ajustes y la app avisa', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 27));
+    await setup();
+    const f = await render(SettingsPage);
+    await click(f, 'Guardar temporada');
+    expect(store.doc()!.seasons).toEqual([]);
+    el(f).querySelector<HTMLInputElement>('input[list=tags]')!.value = 'Navidad';
+    await click(f, 'Guardar temporada');
+    expect(store.doc()!.seasons).toEqual([{ tag: 'Navidad', from: 12, to: 1 }]);
+
+    const app = await render(App);
+    expect(text(app)).toContain('Temporada de «Navidad»: #1.');
+    await click(app, 'Ver');
+    expect(store.query()).toBe('Navidad');
+    expect(navigate).toHaveBeenCalledWith(['/buscar']);
+    expect(text(app)).not.toContain('Temporada de');
+
+    await click(f, 'Quitar la temporada Navidad');
+    expect(store.doc()!.seasons).toEqual([]);
+    vi.useRealTimers();
+  });
+});
+
+describe('¿Dónde cabe?', () => {
+  it('propone huecos para unas medidas y coloca un bulto', async () => {
+    const doc = emptyRoom([item(1, { name: 'Libros' })]);
+    doc.furniture = [shelf()];
+    await setup(doc);
+    const f = await render(FitPage);
+    await click(f, 'Buscar huecos');
+    expect(el(f).querySelectorAll('li.card').length).toBeGreaterThan(0);
+    const select = el(f).querySelector('select')!;
+    select.value = 'i1';
+    select.dispatchEvent(new Event('change'));
+    await settle(f);
+    await click(f, 'Buscar huecos');
+    await click(f, 'Colocar aquí');
+    expect(byNumber(1).place).not.toBeNull();
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('dice cuando no cabe', async () => {
+    await setup();
+    const f = await render(FitPage);
+    for (const input of el(f).querySelectorAll('input')) input.value = '1999';
+    await click(f, 'Buscar huecos');
+    expect(text(f)).toContain('No encuentro ningún hueco');
+  });
+});
+
+describe('Etiquetas QR', () => {
+  it('genera una por bulto y deja elegir cuáles', async () => {
+    await setup();
+    const f = await render(LabelsPage);
+    expect(el(f).querySelectorAll('.sheet svg path').length).toBe(2);
+    window.print = vi.fn();
+    await click(f, 'Imprimir');
+    expect(window.print).toHaveBeenCalled();
+    el(f).querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    await settle(f);
+    expect(el(f).querySelectorAll('li.no-print').length).toBe(1);
+    await click(f, 'Ninguno');
+    expect(el(f).querySelectorAll('li.no-print').length).toBe(2);
+    await click(f, 'Todos');
+    // Sin lienzo en las pruebas: compartir avisa del fallo en vez de romper.
+    HTMLCanvasElement.prototype.getContext = () => null;
+    await click(f, 'Guardar como imagen');
+    expect(store.toast()?.error).toBe(true);
+  });
+});
+
+describe('Escanear', () => {
+  type Fake = { camera: () => Promise<unknown>; pick: () => Promise<Blob | null>; frame: () => string | null; photo: () => Promise<string | null> };
+
+  it('abre el bulto desde una foto y rechaza códigos ajenos', async () => {
+    await setup();
+    const f = await render(ScanPage);
+    const page = f.componentInstance as unknown as Fake;
+    page.pick = () => Promise.resolve(new Blob(['x']));
+    page.photo = () => Promise.resolve(null);
+    await click(f, 'Leer desde una foto');
+    expect(text(f)).toContain('No encuentro ningún código');
+    page.photo = () => Promise.resolve('otra cosa');
+    await click(f, 'Leer desde una foto');
+    expect(text(f)).toContain('no es de Trastero');
+    page.photo = () => Promise.reject(new Error('mala'));
+    await click(f, 'Leer desde una foto');
+    expect(text(f)).toContain('No encuentro ningún código');
+    page.photo = () => Promise.resolve(qrText('i1'));
+    await click(f, 'Leer desde una foto');
+    expect(navigate).toHaveBeenCalledWith(['/bulto', 'i1']);
+  });
+
+  it('lee con la cámara y la apaga', async () => {
+    await setup();
+    const f = await render(ScanPage);
+    const page = f.componentInstance as unknown as Fake;
+    const stop = vi.fn();
+    const video = el(f).querySelector('video')!;
+    video.play = () => Promise.resolve();
+    Object.defineProperty(video, 'srcObject', { set: () => undefined, configurable: true });
+    page.camera = () => Promise.resolve({ getTracks: () => [{ stop }] });
+    page.frame = () => null;
+    await click(f, 'Abrir la cámara');
+    await click(f, 'Parar la cámara');
+    expect(stop).toHaveBeenCalledTimes(1);
+    page.frame = () => qrText('i2');
+    await click(f, 'Abrir la cámara');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(navigate).toHaveBeenCalledWith(['/bulto', 'i2']);
+    expect(stop).toHaveBeenCalledTimes(2);
+    page.camera = () => Promise.reject(new Error('denegada'));
+    await click(f, 'Abrir la cámara');
+    expect(text(f)).toContain('No se puede usar la cámara');
+  });
+});

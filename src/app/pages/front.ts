@@ -61,7 +61,7 @@ export class FrontPage {
     const found = this.store.found();
     const shelves = new Map(this.shelves().map((s) => [s.id, s]));
     return this.doc().items
-      .filter((i) => shelves.has(i.place?.level ?? ''))
+      .filter((i) => solids.has(i.id) && shelves.has(i.place!.level))
       .map((item) => {
         const solid = solids.get(item.id)!;
         const shelf = shelves.get(solid.space)!;
@@ -78,7 +78,7 @@ export class FrontPage {
   });
 
   protected readonly placingItem = computed(() => this.doc().items.find((i) => i.id === this.store.placing()) ?? null);
-  protected readonly unplaced = computed(() => this.doc().items.filter((i) => !i.place).sort((a, b) => a.number - b.number));
+  protected readonly unplaced = computed(() => this.doc().items.filter((i) => !i.place && !i.outSince).sort((a, b) => a.number - b.number));
   protected readonly selected = computed(() => this.shapes().find((s) => s.id === this.store.selected()) ?? null);
   protected readonly under = computed(() => {
     const me = this.selected();

@@ -12,7 +12,9 @@ describe('migración 1 → 2', () => {
   it('añade baldas y fotos sin perder nada', () => {
     const { doc, from } = migrateDoc(DOC_V1);
     expect(from).toBe(1);
-    expect(doc.items).toEqual(DOC_V1.items.map((i) => ({ ...i, photos: [], place: i.place ? { ...i.place, level: '' } : null })));
+    expect(doc.items).toEqual(
+      DOC_V1.items.map((i) => ({ ...i, photos: [], outSince: '', contents: i.contents.map((c) => ({ ...c, outSince: '' })), place: i.place ? { ...i.place, level: '' } : null })),
+    );
     expect(doc.furniture.map((f) => f.sections.map((s) => s.levels.length))).toEqual([[4], [3, 2], []]);
     expect(doc.room).toEqual(DOC_V1.room);
   });

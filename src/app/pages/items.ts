@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Item } from '../core/doc';
+import { isOut, outList } from '../core/out';
 import { Store } from '../core/store';
 import { whereIs } from '../core/where';
 import { t } from '../core/t';
 import { Ic } from '../shared/ic';
 
-type Filter = 'all' | 'unplaced' | 'placed';
+type Filter = 'all' | 'unplaced' | 'placed' | 'out';
 
 @Component({
   selector: 'app-items',
@@ -19,6 +20,11 @@ type Filter = 'all' | 'unplaced' | 'placed';
         <button type="button" [attr.aria-pressed]="filter() === f.value" (click)="filter.set(f.value)">{{ f.label }}</button>
       }
     </div>
+    <p class="row">
+      <a class="btn" routerLink="/fuera">{{ t('fuera.titulo') }} ({{ outCount() }})</a>
+      <a class="btn" routerLink="/cabe">{{ t('cabe.titulo') }}</a>
+      <a class="btn" routerLink="/etiquetas">{{ t('qr.etiquetas') }}</a>
+    </p>
     @if (tags().length) {
       <div class="chips" role="group" [attr.aria-label]="t('bultos.filtroEtiquetas')">
         @for (tag of tags(); track tag) {
@@ -54,16 +60,25 @@ export class ItemsPage {
     { value: 'all', label: t('bultos.todos') },
     { value: 'unplaced', label: t('bultos.sinColocar') },
     { value: 'placed', label: t('bultos.colocados') },
+    { value: 'out', label: t('bultos.fuera') },
   ];
   protected readonly filter = signal<Filter>('all');
   protected readonly activeTag = signal('');
   protected readonly all = computed(() => [...this.store.doc()!.items].sort((a, b) => a.number - b.number));
+  protected readonly outCount = computed(() => outList(this.store.doc()!).length);
   protected readonly tags = computed(() => [...new Set(this.all().flatMap((i) => i.tags))].sort((a, b) => a.localeCompare(b, 'es')));
   protected readonly shown = computed(() =>
     this.all().filter(
-      (i) => (this.filter() === 'all' || (this.filter() === 'placed') === !!i.place) && (!this.activeTag() || i.tags.includes(this.activeTag())),
+      (i) => this.inFilter(i) && (!this.activeTag() || i.tags.includes(this.activeTag())),
     ),
   );
+
+  private inFilter(item: Item): boolean {
+    const filter = this.filter();
+    if (filter === 'all') return true;
+    if (filter === 'out') return isOut(item);
+    return !item.outSince && (filter === 'placed') === !!item.place;
+  }
 
   protected where(item: Item): string {
     return whereIs(this.store.doc()!, item, this.store.solids());

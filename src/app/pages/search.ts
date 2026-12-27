@@ -17,6 +17,7 @@ import { t } from '../core/t';
       <input type="search" [placeholder]="t('buscar.ejemplo')" [value]="store.query()" (input)="store.query.set($any($event.target).value)" />
     </label>
     <p class="muted">{{ t('buscar.ayuda') }}</p>
+    <p><a class="btn" routerLink="/escanear">{{ t('qr.escanear') }}</a></p>
     <ul class="list" aria-live="polite">
       @for (r of results(); track r.item.id) {
         <li class="card">
@@ -25,7 +26,7 @@ import { t } from '../core/t';
             <span><b>{{ r.item.name || t('tipos.' + r.item.kind) }}</b><span class="muted">{{ r.where }}</span></span>
           </a>
           @if (r.above) { <p>{{ t('buscar.encima', { list: r.above }) }}</p> }
-          @if (r.item.place) { <button type="button" class="btn pri" (click)="show(r.item)">{{ t('buscar.verPlano') }}</button> }
+          @if (r.item.place && !r.item.outSince) { <button type="button" class="btn pri" (click)="show(r.item)">{{ t('buscar.verPlano') }}</button> }
         </li>
       } @empty {
         @if (store.query().trim()) { <li class="muted">{{ t('buscar.nada', { query: store.query() }) }}</li> }

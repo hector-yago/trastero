@@ -15,6 +15,11 @@
   </p>
 }
 
+<p class="row">
+  <a class="btn" routerLink="/cabe">{{ t('cabe.titulo') }}</a>
+  <a class="btn" routerLink="/escanear">{{ t('qr.escanear') }}</a>
+</p>
+
 @if (placingItem(); as p) {
   <div class="banner" role="status">
     <span>{{ t('plano.tocaDestino', { number: p.number }) }}</span>

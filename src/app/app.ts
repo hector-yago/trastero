@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { backupDue } from './core/backup';
+import { activeSeasons } from './core/out';
 import { Store } from './core/store';
 import { t } from './core/t';
 import { AppUpdate } from './core/update';
@@ -19,6 +20,12 @@ export class App implements OnInit {
   protected readonly t = t;
   protected readonly store = inject(Store);
   protected readonly update = inject(AppUpdate);
+  private readonly router = inject(Router);
+  protected readonly dismissed = signal(false);
+  protected readonly season = computed(() => {
+    const doc = this.store.doc();
+    return doc && !this.dismissed() ? activeSeasons(doc, new Date())[0] : undefined;
+  });
   protected readonly due = computed(() => !!this.store.doc() && backupDue(this.store.doc()!));
   protected readonly tabs: { path: string; label: string; icon: IconName }[] = [
     { path: '/plano', label: t('nav.plano'), icon: 'grid' },
@@ -29,9 +36,15 @@ export class App implements OnInit {
 
   constructor() {
     // «Toca dónde dejarlo» solo sigue activo entre el plano y los muebles.
-    inject(Router).events.pipe(takeUntilDestroyed()).subscribe((e) => {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
       if (e instanceof NavigationEnd && !/^\/(plano|mueble)/.test(e.urlAfterRedirects)) this.store.placing.set(null);
     });
+  }
+
+  protected showSeason(tag: string): void {
+    this.dismissed.set(true);
+    this.store.query.set(tag);
+    void this.router.navigate(['/buscar']);
   }
 
   ngOnInit(): void {

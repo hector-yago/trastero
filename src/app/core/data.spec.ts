@@ -9,7 +9,7 @@ import { sanitizeDoc } from './validate';
 import { writeZip } from './zip';
 
 describe('búsqueda', () => {
-  const box = item(12, { name: 'Adornos', tags: ['Navidad'], contents: [{ name: 'Árbol pequeño', qty: 1 }], notes: 'frágil' });
+  const box = item(12, { name: 'Adornos', tags: ['Navidad'], contents: [{ name: 'Árbol pequeño', qty: 1, outSince: '' }], notes: 'frágil' });
 
   it('ignora tildes y mayúsculas y exige todas las palabras', () => {
     expect(matches(box, 'adornos navidad')).toBe(true);
@@ -44,7 +44,7 @@ describe('documento', () => {
     expect(doc.furniture[0].kind).toBe('obstacle');
     expect(doc.items.map((i) => i.number)).toEqual([1, 2]);
     expect(doc.items[0].id).not.toBe(doc.items[1].id);
-    expect(doc.items[1]).toMatchObject({ color: 'carton', tags: ['ok'], contents: [{ name: 'x', qty: 1 }], place: { x: 0, y: 0 } });
+    expect(doc.items[1]).toMatchObject({ color: 'carton', tags: ['ok'], contents: [{ name: 'x', qty: 1, outSince: '' }], place: { x: 0, y: 0 } });
   });
 
   it('rechaza lo que no es un documento o es más reciente', () => {

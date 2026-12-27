@@ -67,7 +67,8 @@
       <ul class="list">
         @for (c of contents(); track $index) {
           <li class="content">
-            <span>{{ c.name }}</span>
+            <span>{{ c.name }}@if (c.outSince) { <span class="badge">{{ t('fuera.desde', { date: shortDate(c.outSince) }) }}</span> }</span>
+            <button type="button" class="btn" [attr.aria-pressed]="!!c.outSince" [attr.aria-label]="t(c.outSince ? 'fuera.devolver' : 'fuera.sacar', { name: c.name })" (click)="toggleContentOut($index)">{{ c.outSince ? '↩' : '↗' }}</button>
             <button type="button" class="btn" [attr.aria-label]="t('ficha.menos', { name: c.name })" (click)="changeQty($index, -1)">−</button>
             <span>{{ c.qty }}</span>
             <button type="button" class="btn" [attr.aria-label]="t('ficha.mas', { name: c.name })" (click)="changeQty($index, 1)">+</button>
@@ -96,6 +97,11 @@
       }
       <p><button type="button" class="btn" [disabled]="busy()" (click)="addPhoto()"><app-ic name="plus" />{{ t('ficha.anadirFoto') }}</button></p>
     </fieldset>
+
+    <p class="row">
+      <button type="button" class="btn" (click)="toggleOut()">{{ outSince() ? t('fuera.bultoDevuelto') : t('fuera.bultoFuera') }}</button>
+      @if (outSince()) { <span class="badge">{{ t('fuera.desde', { date: shortDate(outSince()) }) }}</span> }
+    </p>
 
     <label class="field">{{ t('ficha.notas') }}<textarea formControlName="notes" rows="3"></textarea></label>
 

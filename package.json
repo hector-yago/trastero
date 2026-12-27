@@ -1,6 +1,6 @@
 {
   "name": "trastero",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Organizador del trastero: plano, bultos y buscador",
   "private": true,
   "scripts": {
@@ -37,5 +37,9 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.77.0",
     "vitest": "^5.0.0"
+  },
+  "dependencies": {
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4"
   }
 }

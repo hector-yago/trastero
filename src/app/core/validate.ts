@@ -27,6 +27,7 @@ const size = (v: unknown): Size => {
   const s = obj(v);
   return { w: num(s['w'], 40, 1), d: num(s['d'], 30, 1), h: num(s['h'], 30, 1) };
 };
+const day = (v: unknown): string => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
 const id = (v: unknown, seen: Set<string>): string => {
   let value = text(v) || newId();
   if (seen.has(value)) value = newId();
@@ -82,10 +83,10 @@ export function sanitizeDoc(raw: unknown): Doc {
       size: size(i['size']), color: oneOf(i['color'], COLORS, 'carton'),
       tags: list(i['tags']).map((t) => text(t).trim()).filter(Boolean),
       contents: list(i['contents'])
-        .map((c) => ({ name: text(obj(c)['name']).trim(), qty: num(obj(c)['qty'], 1, 1, 9999) }))
+        .map((c) => ({ name: text(obj(c)['name']).trim(), qty: num(obj(c)['qty'], 1, 1, 9999), outSince: day(obj(c)['outSince']) }))
         .filter((c) => c.name),
       notes: text(i['notes'], MAX_NOTES),
-      photos: list(i['photos']).filter((p): p is string => typeof p === 'string' && PHOTO_ID.test(p)), place: place(i['place']),
+      photos: list(i['photos']).filter((p): p is string => typeof p === 'string' && PHOTO_ID.test(p)), place: place(i['place']), outSince: day(i['outSince']),
     };
   });
 
@@ -97,6 +98,9 @@ export function sanitizeDoc(raw: unknown): Doc {
     },
     furniture,
     items,
+    seasons: list(d['seasons'])
+      .map((s) => ({ tag: text(obj(s)['tag']).trim(), from: num(obj(s)['from'], 1, 1, 12), to: num(obj(s)['to'], 1, 1, 12) }))
+      .filter((s) => s.tag),
     lastNumber: highest,
     createdAt: text(d['createdAt']),
     lastBackupAt: text(d['lastBackupAt']),

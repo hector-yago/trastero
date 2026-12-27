@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { pickImageFile } from '../core/photos';
-import { COLORS, ColorKey, Content, ITEM_KINDS, Item, ItemKind, newId, nextNumber } from '../core/doc';
+import { COLORS, ColorKey, Content, ITEM_KINDS, Item, ItemKind, newId, nextNumber, nextSeq } from '../core/doc';
+import { today } from '../core/out';
+import { shortDate } from '../core/where';
 import { Store } from '../core/store';
 import { t } from '../core/t';
 import { MAX_CM, MAX_NOTES, MAX_TEXT } from '../core/validate';
@@ -61,6 +63,8 @@ export class ItemFormPage implements OnInit {
   protected readonly tags = signal<string[]>([]);
   protected readonly contents = signal<Content[]>([]);
   protected readonly photos = signal<string[]>([]);
+  protected readonly outSince = signal('');
+  protected readonly shortDate = shortDate;
   protected readonly busy = signal(false);
   protected pick = pickImageFile;
   protected readonly error = signal('');
@@ -85,6 +89,7 @@ export class ItemFormPage implements OnInit {
     this.tags.set([...(item?.tags ?? [])]);
     this.contents.set((item?.contents ?? []).map((c) => ({ ...c })));
     this.photos.set([...(item?.photos ?? [])]);
+    this.outSince.set(item?.outSince ?? '');
     this.error.set('');
     this.form.reset({
       number: item?.number ?? nextNumber(doc), kind: item?.kind ?? 'box', name: item?.name ?? '',
@@ -110,7 +115,7 @@ export class ItemFormPage implements OnInit {
     const value = name.value.trim().slice(0, MAX_TEXT);
     if (!value) return;
     const count = Math.min(Math.max(Math.round(Number(qty.value)) || 1, 1), 9999);
-    this.contents.update((list) => [...list, { name: value, qty: count }]);
+    this.contents.update((list) => [...list, { name: value, qty: count, outSince: '' }]);
     name.value = '';
     qty.value = '1';
     name.focus();
@@ -118,6 +123,14 @@ export class ItemFormPage implements OnInit {
 
   protected changeQty(index: number, delta: number): void {
     this.contents.update((list) => list.map((c, i) => (i === index ? { ...c, qty: Math.min(Math.max(c.qty + delta, 1), 9999) } : c)));
+  }
+
+  protected toggleContentOut(index: number): void {
+    this.contents.update((list) => list.map((c, i) => (i === index ? { ...c, outSince: c.outSince ? '' : today() } : c)));
+  }
+
+  protected toggleOut(): void {
+    this.outSince.set(this.outSince() ? '' : today());
   }
 
   protected removeContent(index: number): void {
@@ -152,10 +165,14 @@ export class ItemFormPage implements OnInit {
     }
     const id = current?.id ?? newId();
     const ok = await this.store.change((doc) => {
+      const before = doc.items.find((i) => i.id === id);
+      let place = before?.place ?? null;
+      // Lo devuelto queda encima de lo que se haya puesto en su sitio mientras tanto.
+      if (before?.outSince && !this.outSince() && place) place = { ...place, seq: nextSeq(doc) };
       const data: Item = {
         id, number: v.number, kind: v.kind, name: v.name.trim(), size: { w: Math.round(v.w), d: Math.round(v.d), h: Math.round(v.h) },
         color: this.color(), tags: this.tags(), contents: this.contents(), notes: v.notes.trim(),
-        photos: this.photos(), place: doc.items.find((i) => i.id === id)?.place ?? null,
+        photos: this.photos(), place, outSince: this.outSince(),
       };
       const index = doc.items.findIndex((i) => i.id === id);
       if (index < 0) doc.items.push(data);
@@ -176,6 +193,7 @@ export class ItemFormPage implements OnInit {
     this.tags.set([]);
     this.contents.set([]);
     this.photos.set([]);
+    this.outSince.set('');
     const { w, d, h, kind } = this.form.getRawValue();
     this.form.reset({ number: nextNumber(this.store.doc()!), kind, name: '', w, d, h, notes: '' });
     await this.router.navigate(['/bulto', 'nuevo'], { replaceUrl: true });

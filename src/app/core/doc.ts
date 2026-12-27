@@ -28,7 +28,11 @@ export const ITEM_KINDS: readonly ItemKind[] = ['box', 'suitcase', 'bag', 'loose
 export const COLORS = ['carton', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'grey', 'black'] as const;
 export type ColorKey = (typeof COLORS)[number];
 
-export interface Content { name: string; qty: number }
+/** `outSince`: fecha `AAAA-MM-DD` desde que está fuera del trastero; vacío si está dentro. */
+export interface Content { name: string; qty: number; outSince: string }
+
+/** Meses (1-12) en que interesa lo marcado con una etiqueta; puede cruzar el año. */
+export interface Season { tag: string; from: number; to: number }
 
 export interface Item {
   id: string;
@@ -43,16 +47,19 @@ export interface Item {
   /** Identificadores de las fotos guardadas aparte. */
   photos: string[];
   place: Place | null;
+  /** El bulto entero está fuera; conserva su sitio para cuando vuelva. */
+  outSince: string;
 }
 
 /** Versión del esquema. Cada cambio de forma exige una migración nueva en `migrations.ts`. */
-export const DOC_VERSION = 2;
+export const DOC_VERSION = 3;
 
 export interface Doc {
   version: number;
   room: Room;
   furniture: Furniture[];
   items: Item[];
+  seasons: Season[];
   /** Último número entregado: los números no se reutilizan solos. */
   lastNumber: number;
   createdAt: string;
@@ -85,6 +92,7 @@ export function newDoc(now = new Date()): Doc {
       piece('wardrobe', 'Armario', { w: 100, d: 55, h: 200 }, 150),
     ],
     items: [],
+    seasons: [],
     lastNumber: 0,
     createdAt: now.toISOString(),
     lastBackupAt: '',

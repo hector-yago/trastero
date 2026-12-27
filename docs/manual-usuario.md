@@ -8,4 +8,8 @@
 6. **Alturas:** los botones de flechas sobre el plano muestran cada pared de frente.
 7. **Fotos:** en la ficha del bulto, «Añadir foto» (cámara o fototeca).
 8. **Buscar:** escribe en el plano o en la pestaña Buscar («adornos navidad», «#12»). Se ilumina el bulto y se indica qué tiene encima.
-9. **Copia:** Ajustes → Crear copia, y guárdala en Archivos o iCloud.
+9. **Etiquetas QR:** Bultos → «Etiquetas QR» → imprime o guarda como imagen. Para leerlas usa «Escanear QR» dentro de la app, no la cámara del iPhone.
+10. **Cosas fuera:** en la ficha, «↗» junto a una cosa o «Sacar el bulto entero». En «Cosas fuera» se ve desde cuándo y se marca «Devuelto».
+11. **Temporadas:** Ajustes → Temporadas. La app avisa desde el mes anterior.
+12. **¿Dónde cabe?:** desde el plano, elige un bulto o pon medidas.
+13. **Copia:** Ajustes → Crear copia, y guárdala en Archivos o iCloud.

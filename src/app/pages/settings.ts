@@ -7,7 +7,7 @@ import { pickFile } from '../core/files';
 import { Store } from '../core/store';
 import { t } from '../core/t';
 import { THEMES, Theme, applyTheme, readTheme } from '../core/theme';
-import { MAX_CM } from '../core/validate';
+import { MAX_CM, MAX_TEXT } from '../core/validate';
 import { APP_VERSION } from '../version';
 
 const NEW_SIZE: Record<FurnitureKind, { w: number; d: number; h: number }> = {
@@ -15,6 +15,8 @@ const NEW_SIZE: Record<FurnitureKind, { w: number; d: number; h: number }> = {
   wardrobe: { w: 100, d: 55, h: 200 },
   obstacle: { w: 30, d: 30, h: 250 },
 };
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => ({ value: i + 1, name: new Date(2000, i, 1).toLocaleDateString('es-ES', { month: 'long' }) }));
 
 const date = (iso: string): string => {
   const d = new Date(iso);
@@ -57,6 +59,9 @@ export class SettingsPage implements OnInit {
   protected readonly error = signal('');
 
   protected readonly furniture = computed(() => this.store.doc()!.furniture);
+  protected readonly seasons = computed(() => this.store.doc()!.seasons);
+  protected readonly months = MONTHS;
+  protected readonly tags = computed(() => [...new Set(this.store.doc()!.items.flatMap((i) => i.tags))].sort((a, b) => a.localeCompare(b, 'es')));
   protected readonly lastBackup = computed(() => {
     const at = this.store.doc()!.lastBackupAt;
     return at ? t('ajustes.copia.ultima', { date: date(at) }) : t('ajustes.copia.ninguna');
@@ -104,6 +109,19 @@ export class SettingsPage implements OnInit {
       const size = { ...NEW_SIZE[kind] };
       doc.furniture.push({ id: newId(), kind, name: t('muebles.' + kind), size, x: 0, y: 0, rotated: false, sections: defaultSections(kind, size) });
     });
+  }
+
+  protected async addSeason(tag: HTMLInputElement, from: string, to: string): Promise<void> {
+    const name = tag.value.trim().slice(0, MAX_TEXT);
+    if (!name) return;
+    await this.store.change((doc) => {
+      doc.seasons = [...doc.seasons.filter((s) => s.tag !== name), { tag: name, from: Number(from), to: Number(to) }];
+    });
+    tag.value = '';
+  }
+
+  protected async removeSeason(tag: string): Promise<void> {
+    await this.store.change((doc) => (doc.seasons = doc.seasons.filter((s) => s.tag !== tag)), t('ajustes.temporadas.quitada'));
   }
 
   protected setTheme(theme: Theme): void {

@@ -25,7 +25,8 @@ export const furnitureSolid = (f: Furniture): Solid =>
 export function layout(doc: Doc): Map<string, Solid> {
   const below: Solid[] = doc.furniture.map(furnitureSolid);
   const result = new Map<string, Solid>();
-  const placed = doc.items.filter((i) => i.place).sort((a, b) => a.place!.seq - b.place!.seq);
+  // Lo que está fuera no ocupa sitio.
+  const placed = doc.items.filter((i) => i.place && !i.outSince).sort((a, b) => a.place!.seq - b.place!.seq);
   for (const item of placed) {
     const p = item.place!;
     const rect = { x: p.x, y: p.y, ...footprint(item.size, p.rotated) };

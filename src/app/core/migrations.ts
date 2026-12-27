@@ -22,6 +22,17 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Cosas fuera y temporadas.
+    to: 3,
+    up(doc) {
+      doc['seasons'] ??= [];
+      for (const i of rows(doc['items'])) {
+        i['outSince'] ??= '';
+        for (const c of rows(i['contents'])) c['outSince'] ??= '';
+      }
+    },
+  },
 ];
 
 /** Lleva un documento a la versión actual y lo sanea. No modifica el original. */
