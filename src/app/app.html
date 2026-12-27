@@ -1,0 +1,43 @@
+<main>
+  @if (update.ready()) {
+    <div class="banner" role="status">
+      {{ t('app.versionNueva') }} <button type="button" class="btn pri" (click)="update.apply()">{{ t('app.actualizar') }}</button>
+    </div>
+  }
+  @if (due()) {
+    <div class="banner" role="status">
+      {{ t('app.copiaPendiente') }} <button type="button" class="btn" (click)="store.exportBackup()">{{ t('app.hacerCopia') }}</button>
+    </div>
+  }
+  @if (store.loadError()) {
+    <div class="banner" role="alert">{{ store.loadError() }}</div>
+  }
+  @if (store.doc()) {
+    <router-outlet />
+  } @else if (!store.loadError()) {
+    <p class="muted" role="status">{{ t('app.cargando') }}</p>
+  }
+</main>
+
+<div class="toasts" aria-live="polite">
+  @if (store.toast(); as toast) {
+    <div class="toast" [class.error]="toast.error">
+      <span>{{ toast.text }}</span>
+      @if (toast.undo && store.canUndo()) {
+        <button type="button" (click)="store.undo()">{{ t('app.deshacer') }}</button>
+      }
+      @if (toast.error) {
+        <button type="button" (click)="store.toast.set(null)">{{ t('app.cerrar') }}</button>
+      }
+    </div>
+  }
+</div>
+
+<nav [attr.aria-label]="t('nav.secciones')">
+  @for (tab of tabs; track tab.path) {
+    <a [routerLink]="tab.path" routerLinkActive="on" ariaCurrentWhenActive="page">
+      <app-ic [name]="tab.icon" />
+      <span>{{ tab.label }}</span>
+    </a>
+  }
+</nav>

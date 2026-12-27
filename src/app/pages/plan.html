@@ -1,0 +1,122 @@
+<h1>{{ t('plano.titulo') }} · {{ room().w }} × {{ room().d }} × {{ room().h }} cm</h1>
+
+@if (!room().measured) {
+  <div class="banner">{{ t('plano.sinMedir') }} <a class="btn" routerLink="/ajustes">{{ t('plano.medir') }}</a></div>
+}
+
+<label class="field">
+  <span class="sr-only">{{ t('plano.buscar') }}</span>
+  <input type="search" [placeholder]="t('plano.buscar')" [value]="store.query()" (input)="store.query.set($any($event.target).value)" />
+</label>
+@if (searching()) {
+  <p class="row" role="status">
+    <span>{{ t('plano.resultados', { count: store.found().size }) }}</span>
+    <button type="button" class="btn" (click)="store.query.set('')">{{ t('plano.quitarBusqueda') }}</button>
+  </p>
+}
+
+@if (placingItem(); as p) {
+  <div class="banner" role="status">
+    {{ t('plano.tocaDestino', { number: p.number }) }}
+    <button type="button" class="btn" (click)="store.placing.set(null)">{{ t('plano.cancelar') }}</button>
+  </div>
+}
+
+<svg
+  #plan
+  class="plan"
+  [class.searching]="searching()"
+  [attr.viewBox]="viewBox()"
+  [attr.aria-label]="t('plano.etiquetaPlano')"
+  (pointerdown)="down($event)"
+  (pointermove)="move($event)"
+  (pointerup)="up()"
+  (pointercancel)="cancelDrag()"
+>
+  <defs>
+    <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+      <path d="M50 0H0V50" class="gridline" />
+    </pattern>
+  </defs>
+  <rect class="floor" x="0" y="0" [attr.width]="room().w" [attr.height]="room().d" />
+  <rect fill="url(#grid)" x="0" y="0" [attr.width]="room().w" [attr.height]="room().d" />
+  <line class="door" [attr.x1]="door().x1" [attr.y1]="door().y1" [attr.x2]="door().x2" [attr.y2]="door().y2" />
+
+  @for (s of furniture(); track s.id) {
+    <g
+      class="furniture"
+      [class.obstacle]="s.f.kind === 'obstacle'"
+      [class.dim]="searching()"
+      [class.bad]="s.outside"
+      [attr.data-id]="s.id"
+      role="button"
+      tabindex="0"
+      [attr.aria-label]="s.f.name"
+      (keydown.enter)="select(s.id)"
+    >
+      <rect [attr.x]="s.x" [attr.y]="s.y" [attr.width]="s.w" [attr.height]="s.d" rx="2" />
+      <text [attr.x]="s.x + s.w / 2" [attr.y]="s.y + s.d / 2" font-size="11">{{ s.f.name }}</text>
+    </g>
+  }
+
+  @for (s of shapes(); track s.id) {
+    <g
+      class="box"
+      [class.dim]="searching() && !store.found().has(s.id)"
+      [class.bad]="s.issues.length"
+      [attr.data-id]="s.id"
+      role="button"
+      tabindex="0"
+      [attr.aria-label]="label(s.item)"
+      (keydown.enter)="select(s.id)"
+    >
+      <rect [attr.x]="s.x" [attr.y]="s.y" [attr.width]="s.w" [attr.height]="s.d" rx="3" [style.fill]="'var(--box-' + s.item.color + ')'" />
+      <text [attr.x]="s.x + s.w / 2" [attr.y]="s.y + s.d / 2" [attr.font-size]="fontSize(s)" [style.fill]="'var(--ink-' + s.item.color + ')'">{{ s.item.number }}</text>
+    </g>
+  }
+
+  @for (o of outlines(); track o.id) {
+    <rect class="outline" [class.found]="o.found" [attr.x]="o.x" [attr.y]="o.y" [attr.width]="o.w" [attr.height]="o.d" rx="3" />
+  }
+</svg>
+
+@if (selectedItem(); as s) {
+  <section class="card" data-testid="selected">
+    <h2>#{{ s.item.number }} {{ s.item.name }}</h2>
+    <p class="muted">{{ s.z ? t('plano.altura', { z: s.z }) : t('plano.suelo') }}</p>
+    @if (s.issues.includes('outside')) { <p class="warn">{{ t('plano.fuera') }}</p> }
+    @if (s.issues.includes('tooHigh')) { <p class="warn">{{ t('plano.alto') }}</p> }
+    @if (blocking()) { <p>{{ t('plano.encima', { list: blocking() }) }}</p> }
+    @if (under().length) {
+      <p class="row">
+        <span>{{ t('plano.debajo') }}</span>
+        @for (u of under(); track u.id) { <button type="button" class="chip" (click)="store.selected.set(u.id)">#{{ u.item.number }}</button> }
+      </p>
+    }
+    <div class="row">
+      <button type="button" class="btn" (click)="startPlacing(s.id)">{{ t('plano.mover') }}</button>
+      <button type="button" class="btn" (click)="rotate(s.id)"><app-ic name="refresh" />{{ t('plano.girar') }}</button>
+      <button type="button" class="btn" (click)="unplace(s.id)">{{ t('plano.quitar') }}</button>
+      <a class="btn pri" [routerLink]="['/bulto', s.id]">{{ t('plano.ficha') }}</a>
+    </div>
+  </section>
+}
+@if (selectedFurniture(); as f) {
+  <section class="card" data-testid="selected">
+    <h2>{{ f.name }}</h2>
+    <p class="muted">{{ f.size.w }} × {{ f.size.d }} × {{ f.size.h }} cm</p>
+    <div class="row">
+      <button type="button" class="btn" (click)="rotate(f.id)"><app-ic name="refresh" />{{ t('plano.girar') }}</button>
+      <a class="btn pri" [routerLink]="['/mueble', f.id]">{{ t('plano.editar') }}</a>
+    </div>
+  </section>
+}
+
+@if (unplaced().length) {
+  <h2>{{ t('plano.sinColocar') }}</h2>
+  <div class="chips">
+    @for (i of unplaced(); track i.id) {
+      <button type="button" class="chip" [attr.aria-pressed]="store.placing() === i.id" (click)="startPlacing(i.id)">#{{ i.number }} {{ i.name }}</button>
+    }
+  </div>
+}

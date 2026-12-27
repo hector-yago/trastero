@@ -1,1 +1,33 @@
 # trastero
+
+PWA para iPhone que dice qué hay en el trastero y dónde está. Sin nube ni servidor: los datos viven en el dispositivo.
+
+## Qué hace
+- Plano del trastero con medidas editables, puerta, estantería, armario y huecos ocupados.
+- Bultos numerados con medidas, color, etiquetas y lista de contenido; se colocan arrastrando o tocando el destino y se apilan.
+- Buscador que ilumina en el plano el bulto y dice cuáles tiene encima.
+- Copia de seguridad ZIP, copias automáticas y tema claro/oscuro. Funciona sin conexión.
+
+Todavía **no** hace: colocar bultos dentro de las baldas de la estantería o del armario, fotos, QR ni vista 3D.
+
+## Requisitos
+Node 22.
+
+## Instalación y uso
+`npm ci`, `npm start` y abrir `http://localhost:8102/`. En el iPhone: [docs/instalar-iphone.md](docs/instalar-iphone.md). Guía: [docs/manual-usuario.md](docs/manual-usuario.md).
+
+## Comandos
+| Comando | Qué hace |
+|---|---|
+| `npm start` | Servidor de desarrollo (sin service worker) |
+| `npm test -- --coverage` | Tests y cobertura |
+| `npm run test:data` · `npm run lint` | Versión, contrastes y caché · análisis estático |
+| `npm run build` | Producción en `dist/trastero/browser` |
+| `npm run e2e` | E2E con iPhone emulado (tras `build`, con Edge o Chrome) |
+| `npm run tokens` · `npm run version:sync` | Regenera `src/tokens.css` · copia la versión a la app |
+
+## Estructura
+`src/app/core` (modelo, geometría, búsqueda, guardado, copia) · `src/app/pages` (pantallas) · `src/i18n/es.json` (textos) · `design-tokens.json` (colores).
+
+## Documentación
+[Arquitectura](docs/arquitectura.md) · [ADR](docs/adr/0001-pwa-local-con-plano-2d.md)

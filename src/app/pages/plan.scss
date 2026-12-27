@@ -1,0 +1,16 @@
+h1 { font-size: 1.05rem; }
+.plan { display: block; width: 100%; max-height: 62dvh; touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 12px; }
+.floor { fill: var(--surface); stroke: var(--fg); stroke-width: 4; }
+.gridline { fill: none; stroke: var(--border); stroke-width: 1; }
+.door { stroke: var(--accent); stroke-width: 8; }
+text { text-anchor: middle; dominant-baseline: central; font-weight: 700; pointer-events: none; }
+g { cursor: grab; }
+.furniture rect { fill: var(--surface-3); stroke: var(--muted); stroke-width: 2; }
+.furniture text { fill: var(--fg); }
+.obstacle rect { stroke-dasharray: 6 4; }
+.box rect { stroke: var(--fg); stroke-width: 1.2; }
+.bad rect { stroke: var(--danger); stroke-width: 4; stroke-dasharray: 8 4; }
+.dim { opacity: 0.25; }
+.outline { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 3; pointer-events: none; }
+.outline.found { stroke-width: 6; stroke-dasharray: none; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { stroke-width: 11; } }

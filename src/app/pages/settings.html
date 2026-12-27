@@ -1,0 +1,82 @@
+<h1>{{ t('ajustes.titulo') }}</h1>
+
+<section class="card">
+  <h2>{{ t('ajustes.trastero.titulo') }}</h2>
+  <form [formGroup]="room" (ngSubmit)="saveRoom()">
+    <div class="cols">
+      <label class="field">{{ t('ajustes.trastero.ancho') }}<input type="number" inputmode="numeric" formControlName="w" /></label>
+      <label class="field">{{ t('ajustes.trastero.fondo') }}<input type="number" inputmode="numeric" formControlName="d" /></label>
+      <label class="field">{{ t('ajustes.trastero.alto') }}<input type="number" inputmode="numeric" formControlName="h" /></label>
+    </div>
+    <div class="cols">
+      <label class="field">{{ t('ajustes.trastero.puertaPared') }}
+        <select formControlName="wall">
+          @for (w of walls; track w) { <option [value]="w">{{ t('paredes.' + w) }}</option> }
+        </select>
+      </label>
+      <label class="field">{{ t('ajustes.trastero.puertaDistancia') }}<input type="number" inputmode="numeric" formControlName="offset" /></label>
+      <label class="field">{{ t('ajustes.trastero.puertaAncho') }}<input type="number" inputmode="numeric" formControlName="width" /></label>
+    </div>
+    <label class="check"><input type="checkbox" formControlName="measured" />{{ t('ajustes.trastero.medido') }}</label>
+    @if (error()) { <p class="warn" role="alert">{{ error() }}</p> }
+    <button type="submit" class="btn pri">{{ t('ajustes.trastero.guardar') }}</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>{{ t('ajustes.muebles.titulo') }}</h2>
+  <p class="muted">{{ t('ajustes.muebles.nota') }}</p>
+  <ul class="list">
+    @for (f of furniture(); track f.id) {
+      <li><a class="entry" [routerLink]="['/mueble', f.id]"><span><b>{{ f.name }}</b><span class="muted">{{ f.size.w }} × {{ f.size.d }} × {{ f.size.h }} cm</span></span></a></li>
+    }
+  </ul>
+  <div class="row">
+    @for (k of kinds; track k) { <button type="button" class="btn" (click)="addFurniture(k)">{{ t('ajustes.muebles.anadir', { kind: t('muebles.' + k).toLowerCase() }) }}</button> }
+  </div>
+</section>
+
+<section class="card">
+  <h2>{{ t('ajustes.copia.titulo') }}</h2>
+  <p>{{ t('ajustes.copia.texto') }}</p>
+  <p class="muted">{{ lastBackup() }}</p>
+  <div class="row">
+    <button type="button" class="btn pri" (click)="createBackup()">{{ t('ajustes.copia.crear') }}</button>
+    <button type="button" class="btn" (click)="chooseBackup()">{{ t('ajustes.copia.restaurar') }}</button>
+  </div>
+  @if (preview()) {
+    <div role="alertdialog" [attr.aria-label]="t('ajustes.copia.restaurar')">
+      <p>{{ previewText() }}</p>
+      <div class="row">
+        <button type="button" class="btn pri" (click)="restore()">{{ t('ajustes.copia.confirmar') }}</button>
+        <button type="button" class="btn" (click)="preview.set(null)">{{ t('ajustes.copia.cancelar') }}</button>
+      </div>
+    </div>
+  }
+  @if (auto().length) {
+    <h2>{{ t('ajustes.copia.automaticas') }}</h2>
+    <ul class="list">
+      @for (name of auto(); track name) {
+        <li><button type="button" class="entry" [attr.aria-label]="t('ajustes.copia.recuperar', { name: backupLabel(name) })" (click)="restoreAuto(name)">{{ backupLabel(name) }}</button></li>
+      }
+    </ul>
+  }
+</section>
+
+<section class="card">
+  <h2>{{ t('ajustes.tema.titulo') }}</h2>
+  <div class="seg" role="group" [attr.aria-label]="t('ajustes.tema.titulo')">
+    @for (th of themes; track th) {
+      <button type="button" [attr.aria-pressed]="theme() === th" (click)="setTheme(th)">{{ t('ajustes.tema.' + th) }}</button>
+    }
+  </div>
+</section>
+
+<section class="card">
+  <h2>{{ t('ajustes.datos.titulo') }}</h2>
+  <p>{{ t('ajustes.datos.texto') }}</p>
+  <p class="muted">{{ persistText() }}</p>
+  <h2>{{ t('ajustes.instalar.titulo') }}</h2>
+  <p>{{ t('ajustes.instalar.texto') }}</p>
+  <p class="muted">{{ t('ajustes.version', { version }) }}</p>
+</section>

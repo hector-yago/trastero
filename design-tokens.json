@@ -1,0 +1,20 @@
+{
+  "color": {
+    "claro": {
+      "bg": "#f3f4f9", "surface": "#ffffff", "surface-2": "#f0f1f8", "surface-3": "#e7e9f4", "border": "#e2e4ef",
+      "fg": "#161a2b", "muted": "#636a82", "accent": "#5b5bd6", "accent-fg": "#ffffff", "danger": "#d92d20",
+      "warn": "#9a5b00", "warn-bg": "#fff3d6", "ok": "#0f7a3c"
+    },
+    "oscuro": {
+      "bg": "#0d0f1a", "surface": "#151929", "surface-2": "#1c2136", "surface-3": "#252b45", "border": "#262c45",
+      "fg": "#e8eaf6", "muted": "#9aa1bd", "accent": "#8b8dff", "accent-fg": "#0d0f1a", "danger": "#ff8a80",
+      "warn": "#f7c96b", "warn-bg": "#3a2f12", "ok": "#4ade80"
+    }
+  },
+  "cajas": {
+    "carton": ["#c8a97e", "#1f1305"], "red": ["#c62828", "#ffffff"], "orange": ["#ef8a17", "#1f1305"],
+    "yellow": ["#f2d13c", "#1f1305"], "green": ["#2e7d32", "#ffffff"], "blue": ["#1f5fbf", "#ffffff"],
+    "purple": ["#6a3fb5", "#ffffff"], "pink": ["#e88bb5", "#1f1305"], "grey": ["#9aa0ab", "#111318"],
+    "black": ["#2b2e36", "#ffffff"]
+  }
+}

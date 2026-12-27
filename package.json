@@ -1,0 +1,41 @@
+{
+  "name": "trastero",
+  "version": "0.1.0",
+  "description": "Organizador del trastero: plano, bultos y buscador",
+  "private": true,
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve --port 8102",
+    "build": "ng build --base-href ./",
+    "version:sync": "node tools/sync-version.mjs",
+    "tokens": "node tools/gen-tokens.mjs",
+    "lint": "eslint src",
+    "test": "ng test --watch=false",
+    "test:data": "node --test test/version.test.js test/design-tokens.test.js test/shell.test.js",
+    "e2e": "node test/e2e/mobile.mjs"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.2.6",
+    "@angular/cli": "^22.2.6",
+    "@angular/common": "^22.2.0",
+    "@angular/compiler": "^22.2.0",
+    "@angular/compiler-cli": "^22.2.0",
+    "@angular/core": "^22.2.0",
+    "@angular/forms": "^22.2.0",
+    "@angular/platform-browser": "^22.2.0",
+    "@angular/router": "^22.2.0",
+    "@angular/service-worker": "^22.2.0",
+    "@vitest/coverage-v8": "^5.1.0",
+    "angular-eslint": "^22.9.0",
+    "eslint": "^10.17.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^30.0.0",
+    "playwright-core": "^1.65.2",
+    "prettier": "^3.8.1",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.0.0"
+  }
+}

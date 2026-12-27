@@ -1,0 +1,95 @@
+<p><a class="btn" routerLink="/bultos">{{ t('ficha.volver') }}</a></p>
+@if (missing()) {
+  <p role="alert">{{ t('ficha.noExiste') }}</p>
+} @else {
+  <h1>{{ existing() ? t('ficha.editar', { number: existing()!.number }) : t('ficha.nueva') }}</h1>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <label class="field">{{ t('ficha.nombre') }}<input formControlName="name" [placeholder]="t('ficha.ejemploNombre')" autocomplete="off" /></label>
+    <div class="cols">
+      <label class="field">{{ t('ficha.numero') }}<input type="number" inputmode="numeric" min="1" formControlName="number" /></label>
+      <label class="field">{{ t('ficha.tipo') }}
+        <select formControlName="kind">
+          @for (k of kinds; track k) { <option [value]="k">{{ t('tipos.' + k) }}</option> }
+        </select>
+      </label>
+    </div>
+
+    <fieldset>
+      <legend>{{ t('ficha.medidas') }}</legend>
+      <div class="cols">
+        <label class="field">{{ t('ficha.largo') }}<input type="number" inputmode="numeric" min="1" formControlName="w" /></label>
+        <label class="field">{{ t('ficha.fondo') }}<input type="number" inputmode="numeric" min="1" formControlName="d" /></label>
+        <label class="field">{{ t('ficha.alto') }}<input type="number" inputmode="numeric" min="1" formControlName="h" /></label>
+      </div>
+      <div class="chips">
+        @for (p of presets; track p.label) { <button type="button" class="chip" (click)="preset(p)">{{ p.label }}</button> }
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ t('ficha.color') }}: {{ t('colores.' + color()) }}</legend>
+      <div class="swatches">
+        @for (c of colors; track c) {
+          <button
+            type="button"
+            [style.background]="'var(--box-' + c + ')'"
+            [style.color]="'var(--ink-' + c + ')'"
+            [attr.aria-label]="t('colores.' + c)"
+            [attr.aria-pressed]="color() === c"
+            (click)="color.set(c)"
+          >{{ color() === c ? '✓' : '' }}</button>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ t('ficha.etiquetas') }}</legend>
+      @if (tags().length) {
+        <div class="chips">
+          @for (tag of tags(); track tag) {
+            <button type="button" class="chip" aria-pressed="true" [attr.aria-label]="t('ficha.quitarEtiqueta', { tag })" (click)="removeTag(tag)">{{ tag }} ×</button>
+          }
+        </div>
+      }
+      <div class="add">
+        <input #tag [attr.aria-label]="t('ficha.nuevaEtiqueta')" [placeholder]="t('ficha.nuevaEtiqueta')" (keydown.enter)="$event.preventDefault(); addTag(tag)" />
+        <button type="button" class="btn" (click)="addTag(tag)">{{ t('ficha.anadir') }}</button>
+      </div>
+      @if (suggestions().length) {
+        <div class="chips">
+          @for (s of suggestions(); track s) { <button type="button" class="chip" (click)="addTag(s)">{{ s }}</button> }
+        </div>
+      }
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ t('ficha.contenido') }}</legend>
+      <ul class="list">
+        @for (c of contents(); track $index) {
+          <li class="content">
+            <span>{{ c.name }}</span>
+            <button type="button" class="btn" [attr.aria-label]="t('ficha.menos', { name: c.name })" (click)="changeQty($index, -1)">−</button>
+            <span>{{ c.qty }}</span>
+            <button type="button" class="btn" [attr.aria-label]="t('ficha.mas', { name: c.name })" (click)="changeQty($index, 1)">+</button>
+            <button type="button" class="btn danger" [attr.aria-label]="t('ficha.quitarCosa', { name: c.name })" (click)="removeContent($index)"><app-ic name="x" /></button>
+          </li>
+        }
+      </ul>
+      <div class="add">
+        <input #thing [attr.aria-label]="t('ficha.cosa')" [placeholder]="t('ficha.cosa')" (keydown.enter)="$event.preventDefault(); addContent(thing, qty)" />
+        <input #qty type="number" inputmode="numeric" min="1" value="1" [attr.aria-label]="t('ficha.cantidad')" (keydown.enter)="$event.preventDefault(); addContent(thing, qty)" />
+        <button type="button" class="btn" (click)="addContent(thing, qty)">{{ t('ficha.anadir') }}</button>
+      </div>
+    </fieldset>
+
+    <label class="field">{{ t('ficha.notas') }}<textarea formControlName="notes" rows="3"></textarea></label>
+
+    @if (error()) { <p class="warn" role="alert">{{ error() }}</p> }
+    <div class="row">
+      <button type="submit" class="btn pri">{{ t('ficha.guardar') }}</button>
+      @if (!existing()) { <button type="button" class="btn" (click)="saveAndNew()">{{ t('ficha.guardarOtro') }}</button> }
+      <button type="button" class="btn" (click)="place()">{{ t('ficha.colocar') }}</button>
+      @if (existing()) { <button type="button" class="btn danger" (click)="remove()"><app-ic name="trash" />{{ t('ficha.eliminar') }}</button> }
+    </div>
+  </form>
+}

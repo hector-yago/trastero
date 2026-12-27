@@ -1,0 +1,10 @@
+{
+  "launcher": {
+    "type": "SCRIPT",
+    "target": "abrir-trastero.ps1",
+    "args": [],
+    "openUrl": "http://localhost:8102/",
+    "waitSeconds": 90,
+    "stopArgs": ["-Parar"]
+  }
+}

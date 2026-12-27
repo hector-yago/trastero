@@ -1,0 +1,134 @@
+// E2E headless con viewport de iPhone y táctil. Uso: npm run build y npm run e2e.
+// Usa el Edge/Chrome instalado (playwright-core). Capturas en e2e-out/ (ignorado por git).
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { chromium, devices } from 'playwright-core';
+
+const ROOT = join(process.cwd(), 'dist', 'trastero', 'browser');
+const OUT = join(process.cwd(), 'e2e-out');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+if (!existsSync(ROOT)) throw new Error('Falta dist/: ejecuta npm run build antes.');
+mkdirSync(OUT, { recursive: true });
+
+const server = createServer((req, res) => {
+  const p = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^([/\\])+/, '') || 'index.html';
+  const f = join(ROOT, p);
+  if (!f.startsWith(ROOT) || !existsSync(f)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': TYPES[extname(f)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const URL_ = `http://127.0.0.1:${server.address().port}/`;
+
+let failed = 0;
+const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'OK   ' : 'FALLA'} ${name}${detail ? ' — ' + detail : ''}`); };
+
+const channel = existsSync('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe') ? 'msedge' : 'chrome';
+const browser = await chromium.launch({ channel, headless: true });
+
+for (const scheme of ['light', 'dark']) {
+  const ctx = await browser.newContext({ ...devices['iPhone 14'], colorScheme: scheme, serviceWorkers: 'allow' });
+  const page = await ctx.newPage();
+  const problems = [];
+  page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) problems.push(m.text()); });
+  page.on('pageerror', (e) => problems.push(String(e)));
+  const shot = (name) => page.screenshot({ path: join(OUT, `${name}-${scheme}.png`) });
+  const tab = async (name) => { await page.locator('nav a', { hasText: name }).tap(); await page.waitForTimeout(200); };
+
+  await page.goto(URL_);
+  await page.waitForSelector('svg.plan');
+  check(`[${scheme}] 4 pestañas`, (await page.locator('nav a').count()) === 4);
+
+  async function newBox(name, preset, color, things) {
+    await tab('Bultos');
+    await page.locator('a.fab').tap();
+    await page.getByLabel('Nombre', { exact: true }).fill(name);
+    await page.getByRole('button', { name: preset }).tap();
+    await page.getByRole('button', { name: color, exact: true }).tap();
+    for (const thing of things) {
+      await page.getByLabel('Qué hay dentro').fill(thing);
+      await page.getByLabel('Qué hay dentro').press('Enter');
+    }
+  }
+
+  await newBox('Adornos', 'Grande', 'Rojo', ['Adornos navidad', 'Luces del árbol']);
+  await shot('ficha');
+  await page.getByRole('button', { name: 'Colocar en el plano' }).tap();
+  await page.waitForSelector('svg.plan');
+  const box = await page.locator('svg.plan').boundingBox();
+  await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.6);
+  await page.waitForSelector('g.box');
+  check(`[${scheme}] colocar tocando el destino`, (await page.locator('g.box').count()) === 1);
+
+  await newBox('Libros', 'Mediana', 'Azul', ['Novelas']);
+  await page.getByRole('button', { name: 'Colocar en el plano' }).tap();
+  await page.waitForSelector('svg.plan');
+  await page.touchscreen.tap(box.x + box.width * 0.7, box.y + box.height * 0.6);
+  await page.waitForFunction(() => document.querySelectorAll('g.box').length === 2);
+
+  // Arrastre táctil real (eventos de puntero vía CDP): los libros encima de los adornos.
+  await page.waitForTimeout(300);
+  const from = await page.locator('g.box', { hasText: '2' }).boundingBox();
+  const to = await page.locator('g.box', { hasText: '1' }).boundingBox();
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const a = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+  await touch('touchStart', a.x, a.y);
+  // A velocidad de dedo: con un arrastre instantáneo el navegador de pruebas descarta el toque siguiente.
+  for (let i = 1; i <= 12; i++) {
+    const k = Math.min(i / 8, 1);
+    await touch('touchMove', a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k);
+    await page.waitForTimeout(40);
+  }
+  await touch('touchEnd');
+  await page.waitForSelector('[data-testid=selected]:has-text("Altura de la base: 45 cm")', { timeout: 3000 }).then(
+    () => check(`[${scheme}] arrastrar y apilar`, true),
+    () => check(`[${scheme}] arrastrar y apilar`, false),
+  );
+  await shot('plano');
+
+  await tab('Buscar');
+  await page.locator('input[type=search]').fill('adornos navidad');
+  await page.waitForSelector('text=Encima tiene: #2', { timeout: 5000 });
+  await shot('buscar');
+  await page.getByRole('button', { name: 'Ver en el plano' }).tap();
+  await page.waitForSelector('svg.plan .outline.found');
+  check(`[${scheme}] buscar ilumina la caja`, (await page.locator('.outline.found').count()) === 1);
+  await shot('plano-buscado');
+
+  // Persistencia tras recargar.
+  await page.reload();
+  await page.waitForSelector('g.box');
+  check(`[${scheme}] los datos sobreviven a recargar`, (await page.locator('g.box').count()) === 2);
+
+  for (const name of ['Plano', 'Bultos', 'Buscar', 'Ajustes']) {
+    await tab(name);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(`[${scheme}] ${name} sin desborde horizontal`, overflow <= 0, `exceso ${overflow}px`);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('button, a, select, textarea, input:not([type=checkbox])')]
+        .map((e) => { const r = e.getBoundingClientRect(); return { t: e.outerHTML.slice(0, 80), w: r.width, h: r.height }; })
+        .filter((x) => x.w > 0 && (x.h < 43.5 || x.w < 43.5)));
+    check(`[${scheme}] ${name} con controles ≥ 44 px`, small.length === 0, JSON.stringify(small));
+    await shot(name.toLowerCase() + '-pestana');
+  }
+
+  // Sin conexión, con el service worker ya instalado.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.waitForTimeout(1500);
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForSelector('nav a', { timeout: 10_000 }).then(
+    () => check(`[${scheme}] arranca sin conexión`, true),
+    () => check(`[${scheme}] arranca sin conexión`, false),
+  );
+  check(`[${scheme}] sin errores ni bloqueos de CSP`, problems.length === 0, problems.join(' | '));
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+console.log(failed ? `${failed} comprobaciones fallidas` : 'Todo correcto');
+process.exit(failed ? 1 : 0);

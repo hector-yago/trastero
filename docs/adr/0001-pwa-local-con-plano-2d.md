@@ -1,0 +1,14 @@
+# ADR 0001: PWA local con plano 2D
+
+Fecha: 2026-12-27 · Estado: aceptada
+
+## Contexto
+Hay que organizar un trastero desde el iPhone, sin tienda de aplicaciones ni servidor.
+
+## Decisión
+PWA Angular con datos solo en el dispositivo. Se coloca sobre una planta 2D en SVG; las alturas se verán en alzados y una vista 3D de consulta.
+
+## Consecuencias
+- Si el iPhone se pierde o se borra la app, solo quedan las copias ZIP exportadas.
+- Colocar en 3D queda descartado: es impreciso con el dedo y bastante más complejo.
+- Los QR (fase 3) se escanearán dentro de la app: la cámara del iPhone abriría Safari, que no comparte datos con la app instalada.
