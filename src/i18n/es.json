@@ -310,5 +310,11 @@
     "todos": "Todos",
     "ninguno": "Ninguno",
     "incluir": "Incluir el bulto {number}"
+  },
+  "tresd": {
+    "titulo": "Vista 3D",
+    "etiqueta": "Trastero en tres dimensiones",
+    "ayuda": "Gira con un dedo, acerca con dos y toca un bulto para ver cuál es.",
+    "sinSoporte": "Este dispositivo no puede mostrar la vista 3D."
   }
 }

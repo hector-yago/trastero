@@ -13,6 +13,7 @@ import { LabelsPage } from './labels';
 import { OutPage } from './out';
 import { ScanPage } from './scan';
 import { SettingsPage } from './settings';
+import { View3dPage } from './view3d';
 
 let store: Store;
 let navigate: ReturnType<typeof vi.fn>;
@@ -208,5 +209,45 @@ describe('Escanear', () => {
     page.camera = () => Promise.reject(new Error('denegada'));
     await click(f, 'Abrir la cámara');
     expect(text(f)).toContain('No se puede usar la cámara');
+  });
+});
+
+describe('Vista 3D', () => {
+  type Fake = { create: () => Promise<unknown> };
+
+  async function open(create: () => Promise<unknown>) {
+    const f = TestBed.createComponent(View3dPage);
+    (f.componentInstance as unknown as Fake).create = create;
+    await settle(f);
+    return f;
+  }
+
+  const fake = () => ({ update: vi.fn(), pick: vi.fn().mockReturnValue('i1'), dispose: vi.fn() });
+
+  it('enciende lo buscado, dice qué se toca y libera al salir', async () => {
+    await setup();
+    const view = fake();
+    const f = await open(() => Promise.resolve(view));
+    store.query.set('adornos');
+    await settle(f);
+    const boxes = view.update.mock.lastCall![1] as { id: string; dim: boolean; found: boolean }[];
+    expect(boxes.find((b) => b.id === 'i1')).toMatchObject({ found: true, dim: false });
+    const canvas = el(f).querySelector('canvas')!;
+    const pointer = (kind: string, x: number) => canvas.dispatchEvent(new MouseEvent(kind, { clientX: x, clientY: 0 }));
+    pointer('pointerdown', 0);
+    pointer('pointerup', 80);
+    expect(view.pick).not.toHaveBeenCalled();
+    pointer('pointerdown', 10);
+    pointer('pointerup', 10);
+    await settle(f);
+    expect(text(f)).toContain('#1 Adornos');
+    f.destroy();
+    expect(view.dispose).toHaveBeenCalled();
+  });
+
+  it('avisa si no hay WebGL', async () => {
+    await setup();
+    const f = await open(() => Promise.reject(new Error('sin WebGL')));
+    expect(text(f)).toContain('no puede mostrar la vista 3D');
   });
 });

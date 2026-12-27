@@ -12,7 +12,7 @@
 - Planta y alzados en 2D; el 3D será solo de consulta. Contenido = lista de cosas por bulto.
 - La altura de un bulto se calcula del apilado (`place.seq`), no se guarda (`src/app/core/geometry.ts`).
 - El número del bulto se pinta siempre: el color nunca es la única pista.
-- Fases: 1 plano y buscador · 2 baldas, alzados, fotos · 3 QR (se escanea dentro de la app), fuera y temporadas, «¿Dónde cabe?» (hechas) · 4 vista 3D. Ver `docs/adr/0001-pwa-local-con-plano-2d.md`.
+- Fases: 1 plano y buscador · 2 baldas, alzados, fotos · 3 QR (se escanea dentro de la app), fuera y temporadas, «¿Dónde cabe?» · 4 vista 3D (todas hechas). Ver `docs/adr/0001-pwa-local-con-plano-2d.md`.
 
 ## Excepciones a los estándares
 - Ninguna.

@@ -199,6 +199,19 @@ for (const scheme of ['light', 'dark']) {
   check(`[${scheme}] propone huecos`, (await page.locator('li.card').count()) > 0);
   await shot('cabe');
 
+  // Vista 3D: tiene que pintar algo y encender lo buscado.
+  await tab('Plano');
+  await page.locator('a.btn', { hasText: 'Vista 3D' }).tap();
+  await page.waitForTimeout(1500);
+  const before = await page.locator('canvas').screenshot();
+  check(`[${scheme}] la vista 3D dibuja`, before.length > 6000 && (await page.locator('text=no puede mostrar').count()) === 0);
+  await shot('3d');
+  await page.locator('input[type=search]').fill('adornos');
+  await page.waitForTimeout(500);
+  check(`[${scheme}] la búsqueda cambia la vista 3D`, !before.equals(await page.locator('canvas').screenshot()));
+  await shot('3d-busqueda');
+  await page.locator('input[type=search]').fill('');
+
   // Sin conexión, con el service worker ya instalado.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await page.waitForTimeout(1500);

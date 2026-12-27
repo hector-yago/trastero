@@ -12,6 +12,7 @@ export const routes: Routes = [
   { path: 'cabe', loadComponent: () => import('./pages/fit').then((m) => m.FitPage) },
   { path: 'etiquetas', loadComponent: () => import('./pages/labels').then((m) => m.LabelsPage) },
   { path: 'escanear', loadComponent: () => import('./pages/scan').then((m) => m.ScanPage) },
+  { path: '3d', loadComponent: () => import('./pages/view3d').then((m) => m.View3dPage) },
   { path: 'ajustes', loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage) },
   { path: '**', redirectTo: 'plano' },
 ];

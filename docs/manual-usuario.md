@@ -12,4 +12,5 @@
 10. **Cosas fuera:** en la ficha, «↗» junto a una cosa o «Sacar el bulto entero». En «Cosas fuera» se ve desde cuándo y se marca «Devuelto».
 11. **Temporadas:** Ajustes → Temporadas. La app avisa desde el mes anterior.
 12. **¿Dónde cabe?:** desde el plano, elige un bulto o pon medidas.
-13. **Copia:** Ajustes → Crear copia, y guárdala en Archivos o iCloud.
+13. **Vista 3D:** desde el plano. Gira con un dedo, acerca con dos y toca un bulto para ver cuál es; el buscador deja encendido lo que coincide. Desde aquí no se mueve nada.
+14. **Copia:** Ajustes → Crear copia, y guárdala en Archivos o iCloud.
