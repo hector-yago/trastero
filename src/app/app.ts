@@ -37,7 +37,7 @@ export class App implements OnInit {
   constructor() {
     // «Toca dónde dejarlo» solo sigue activo entre el plano y los muebles.
     this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
-      if (e instanceof NavigationEnd && !/^\/(plano|mueble)/.test(e.urlAfterRedirects)) this.store.placing.set(null);
+      if (e instanceof NavigationEnd && !/^\/(plano|mueble|3d)/.test(e.urlAfterRedirects)) this.store.placing.set(null);
     });
   }
 

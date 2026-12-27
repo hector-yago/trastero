@@ -315,6 +315,12 @@
     "titulo": "Vista 3D",
     "etiqueta": "Trastero en tres dimensiones",
     "ayuda": "Gira con un dedo, acerca con dos y toca un bulto para ver cuál es.",
-    "sinSoporte": "Este dispositivo no puede mostrar la vista 3D."
+    "sinSoporte": "Este dispositivo no puede mostrar la vista 3D.",
+    "modo": "Modo",
+    "ver": "Ver",
+    "editar": "Editar",
+    "anadir": "Añadir caja",
+    "eliminar": "Eliminar",
+    "ayudaEditar": "Arrastra una caja o un mueble para moverlo. Arrastra el suelo para girar la vista."
   }
 }

@@ -50,3 +50,12 @@ export function scene(doc: Doc, solids: Map<string, Solid>): Box[] {
   }
   return boxes;
 }
+
+/** Distancia desde el borde izquierdo (mirando el frente) de una balda hasta un punto de planta. */
+export function alongShelf(doc: Doc, level: string, x: number, y: number): number {
+  const ref = findLevel(doc, level)!;
+  const offset = ref.furniture.sections.slice(0, ref.sectionIndex).reduce((sum, s) => sum + s.w, 0);
+  const from = onFurniture(doc, ref.furniture, offset, 0, 0, 0);
+  const to = onFurniture(doc, ref.furniture, offset + ref.section.w, 0, 0, 0);
+  return ((x - from.x) * (to.x - from.x) + (y - from.y) * (to.y - from.y)) / ref.section.w;
+}

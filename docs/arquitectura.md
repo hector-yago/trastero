@@ -17,5 +17,5 @@ flowchart LR
 - **Fotos:** reducidas en el dispositivo y guardadas aparte del documento (IndexedDB); van en la copia ZIP. Al arrancar se borran las que no usa ni el documento ni ninguna copia automática.
 - **Huecos** (`core/fit.ts`): posiciones estables junto a paredes y cantos, sin tapar el paso de la puerta.
 - **QR** (`core/qr.ts`, con `qrcode-generator` y `jsqr`): llevan solo el identificador del bulto. La cámara se usa solo en la pantalla de escaneo y las imágenes no salen del dispositivo.
-- **3D** (`core/scene.ts` calcula las cajas; `core/render3d.ts` las dibuja con `three`): solo consulta, se descarga al entrar en la pantalla y solo redibuja cuando algo cambia.
+- **3D** (`core/scene.ts` calcula las cajas; `core/render3d.ts` las dibuja con `three`): `core/edit3d.ts` traduce lo que hay bajo el dedo a cambios del documento; se descarga al entrar en la pantalla y solo redibuja cuando algo cambia.
 - **Seguridad:** sin red de datos; CSP en `src/index.html`; las copias importadas se tratan como datos no fiables (ZIP estricto y saneado).

@@ -39,6 +39,8 @@ const PRESETS = [
 export class ItemFormPage implements OnInit {
   /** Parámetro de ruta: identificador del bulto o `nuevo`. */
   readonly id = input.required<string>();
+  /** `3d` si se llegó desde la vista 3D: al colocar se vuelve allí. */
+  readonly volver = input<string>();
 
   protected readonly t = t;
   protected readonly store = inject(Store);
@@ -196,7 +198,7 @@ export class ItemFormPage implements OnInit {
     this.outSince.set('');
     const { w, d, h, kind } = this.form.getRawValue();
     this.form.reset({ number: nextNumber(this.store.doc()!), kind, name: '', w, d, h, notes: '' });
-    await this.router.navigate(['/bulto', 'nuevo'], { replaceUrl: true });
+    await this.router.navigate(['/bulto', 'nuevo'], { replaceUrl: true, queryParamsHandling: 'preserve' });
     window.scrollTo?.(0, 0);
   }
 
@@ -206,7 +208,7 @@ export class ItemFormPage implements OnInit {
     this.store.query.set('');
     this.store.selected.set(null);
     this.store.placing.set(id);
-    await this.router.navigate(['/plano']);
+    await this.router.navigate([this.volver() === '3d' ? '/3d' : '/plano']);
   }
 
   protected async remove(): Promise<void> {

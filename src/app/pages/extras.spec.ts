@@ -251,3 +251,94 @@ describe('Vista 3D', () => {
     expect(text(f)).toContain('no puede mostrar la vista 3D');
   });
 });
+
+describe('Vista 3D · editar', () => {
+  type Fake = { create: () => Promise<unknown> };
+  const view = () => ({
+    update: vi.fn(), dispose: vi.fn(), orbit: vi.fn(),
+    pick: vi.fn().mockReturnValue('i1'),
+    grab: vi.fn().mockReturnValue('i1'),
+    plane: vi.fn((x: number, y: number) => ({ x, y })),
+    surface: vi.fn((x: number, y: number) => ({ kind: 'floor', id: '', x, y, z: 0 })),
+  });
+
+  async function open(v: unknown) {
+    const f = TestBed.createComponent(View3dPage);
+    (f.componentInstance as unknown as Fake).create = () => Promise.resolve(v);
+    await settle(f);
+    return f;
+  }
+
+  async function pointer(f: ComponentFixture<unknown>, kind: string, x: number, y: number) {
+    el(f).querySelector('canvas')!.dispatchEvent(new MouseEvent(kind, { clientX: x, clientY: y }));
+    await settle(f);
+  }
+
+  it('arrastra una caja y un mueble, y en modo «Ver» no mueve nada', async () => {
+    const doc = emptyRoom([item(1, { place: at(0, 0, 1) })]);
+    doc.furniture = [shelf(100, 0)];
+    await setup(doc);
+    const v = view();
+    const f = await open(v);
+    await pointer(f, 'pointerdown', 10, 10);
+    await pointer(f, 'pointermove', 90, 90);
+    await pointer(f, 'pointerup', 90, 90);
+    expect(byNumber(1).place).toMatchObject({ x: 0, y: 0 });
+
+    await click(f, 'Editar');
+    await pointer(f, 'pointerdown', 20, 15);
+    await pointer(f, 'pointermove', 22, 15);
+    await pointer(f, 'pointermove', 120, 115);
+    await pointer(f, 'pointerup', 120, 115);
+    expect(byNumber(1).place).toMatchObject({ x: 100, y: 100 });
+    expect(v.orbit.mock.calls).toEqual([[false], [true]]);
+
+    v.grab.mockReturnValue('f');
+    await pointer(f, 'pointerdown', 100, 0);
+    await pointer(f, 'pointermove', 140, 0);
+    await pointer(f, 'pointerup', 140, 0);
+    expect(store.doc()!.furniture[0].x).toBe(140);
+    await click(f, 'Girar');
+    expect(store.doc()!.furniture[0].rotated).toBe(true);
+
+    await pointer(f, 'pointerdown', 0, 0);
+    await pointer(f, 'pointermove', 50, 50);
+    await pointer(f, 'pointercancel', 50, 50);
+    expect(store.doc()!.furniture[0].x).toBe(140);
+  });
+
+  it('coloca, gira, quita, elimina y añade cajas', async () => {
+    await setup(emptyRoom([item(1, { name: 'Libros' })]));
+    const v = view();
+    v.grab.mockReturnValue(null as never);
+    const f = await open(v);
+    await click(f, 'Editar');
+    await click(f, '#1 Libros');
+    await pointer(f, 'pointerdown', 100, 100);
+    await pointer(f, 'pointerup', 100, 100);
+    expect(byNumber(1).place).not.toBeNull();
+    await click(f, 'Girar');
+    expect(byNumber(1).place!.rotated).toBe(true);
+    await click(f, 'Quitar del plano');
+    expect(byNumber(1).place).toBeNull();
+    v.grab.mockReturnValue('i1');
+    await pointer(f, 'pointerdown', 1, 1);
+    v.grab.mockReturnValue(null as never);
+    await click(f, 'Añadir caja');
+    expect(navigate).toHaveBeenCalledWith(['/bulto', 'nuevo'], { queryParams: { volver: '3d' } });
+    store.selected.set('i1');
+    await settle(f);
+    await click(f, 'Eliminar');
+    expect(store.doc()!.items).toEqual([]);
+    await click(f, 'Ver');
+    expect(el(f).querySelector('.chips')).toBeNull();
+  });
+
+  it('al crear una caja desde 3D, «Colocar en el plano» vuelve allí', async () => {
+    await setup();
+    const form = await render(ItemFormPage, { id: 'nuevo', volver: '3d' });
+    await click(form, 'Colocar en el plano');
+    expect(navigate).toHaveBeenCalledWith(['/3d']);
+    expect(store.placing()).not.toBeNull();
+  });
+});

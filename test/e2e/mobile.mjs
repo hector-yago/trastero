@@ -212,6 +212,41 @@ for (const scheme of ['light', 'dark']) {
   await shot('3d-busqueda');
   await page.locator('input[type=search]').fill('');
 
+  // Editar en 3D: se busca la caja #1 tocando y se arrastra con el dedo.
+  await page.getByRole('button', { name: 'Editar', exact: true }).tap();
+  await page.locator('canvas').scrollIntoViewIfNeeded();
+  const area = await page.locator('canvas').boundingBox();
+  let spot = null;
+  for (let fy = 0.75; fy > 0.3 && !spot; fy -= 0.07) {
+    for (let fx = 0.2; fx < 0.8 && !spot; fx += 0.07) {
+      const point = { x: area.x + area.width * fx, y: area.y + area.height * fy };
+      await page.touchscreen.tap(point.x, point.y);
+      await page.waitForTimeout(60);
+      if (await page.locator('h2:has-text("#1 ")').count()) spot = point;
+    }
+  }
+  check(`[${scheme}] tocar una caja en 3D la selecciona`, !!spot);
+  if (spot) {
+    const where = () => page.locator('section.card', { hasText: '#1 ' }).screenshot();
+    const still = await page.locator('canvas').screenshot();
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await touch('touchStart', spot.x, spot.y);
+    for (let i = 1; i <= 12; i++) {
+      await touch('touchMove', spot.x + i * 8, spot.y + i * 3);
+      await page.waitForTimeout(40);
+    }
+    await touch('touchEnd');
+    await page.waitForSelector('text=Movido.', { timeout: 4000 }).then(
+      () => check(`[${scheme}] arrastrar una caja en 3D la mueve`, true),
+      () => check(`[${scheme}] arrastrar una caja en 3D la mueve`, false),
+    );
+    await page.waitForTimeout(300);
+    check(`[${scheme}] la vista refleja el cambio`, !still.equals(await page.locator('canvas').screenshot()));
+    await where();
+    await shot('3d-editar');
+  }
+
   // Sin conexión, con el service worker ya instalado.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await page.waitForTimeout(1500);

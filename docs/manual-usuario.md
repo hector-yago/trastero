@@ -12,5 +12,5 @@
 10. **Cosas fuera:** en la ficha, «↗» junto a una cosa o «Sacar el bulto entero». En «Cosas fuera» se ve desde cuándo y se marca «Devuelto».
 11. **Temporadas:** Ajustes → Temporadas. La app avisa desde el mes anterior.
 12. **¿Dónde cabe?:** desde el plano, elige un bulto o pon medidas.
-13. **Vista 3D:** desde el plano. Gira con un dedo, acerca con dos y toca un bulto para ver cuál es; el buscador deja encendido lo que coincide. Desde aquí no se mueve nada.
+13. **Vista 3D:** desde el plano. Gira con un dedo, acerca con dos y toca un bulto para ver cuál es; el buscador deja encendido lo que coincide. En «Ver» no se mueve nada. En «Editar»: arrastra una caja (al suelo, a una balda o sobre otra) o un mueble; arrastra el suelo para girar la vista; toca una caja para moverla, girarla, quitarla o eliminarla; «Añadir caja» crea una y, con «Colocar en el plano», vuelves a la 3D para tocar su sitio. Todo se puede deshacer.
 14. **Copia:** Ajustes → Crear copia, y guárdala en Archivos o iCloud.

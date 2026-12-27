@@ -1,0 +1,69 @@
+<p><a class="btn" routerLink="/plano">{{ t('frente.volver') }}</a></p>
+<h1>{{ t('tresd.titulo') }}</h1>
+<label class="field">
+  <span class="sr-only">{{ t('plano.buscar') }}</span>
+  <input type="search" [placeholder]="t('plano.buscar')" [value]="store.query()" (input)="store.query.set($any($event.target).value)" />
+</label>
+
+<div class="seg" role="group" [attr.aria-label]="t('tresd.modo')">
+  <button type="button" [attr.aria-pressed]="!editing()" (click)="setEditing(false)">{{ t('tresd.ver') }}</button>
+  <button type="button" [attr.aria-pressed]="editing()" (click)="setEditing(true)">{{ t('tresd.editar') }}</button>
+</div>
+
+@if (failed()) { <p class="warn" role="alert">{{ t('tresd.sinSoporte') }}</p> }
+@if (placingItem(); as p) {
+  <div class="banner" role="status">
+    <span>{{ t('plano.tocaDestino', { number: p.number }) }}</span>
+    <button type="button" class="btn" (click)="store.placing.set(null)">{{ t('plano.cancelar') }}</button>
+  </div>
+}
+<canvas
+  #canvas
+  [attr.aria-label]="t('tresd.etiqueta')"
+  (pointerdown)="down($event)"
+  (pointermove)="move($event)"
+  (pointerup)="up($event)"
+  (pointercancel)="cancel()"
+></canvas>
+<p class="muted">{{ editing() ? t('tresd.ayudaEditar') : t('tresd.ayuda') }}</p>
+
+@if (picked(); as p) {
+  <section class="card">
+    <h2>#{{ p.item.number }} {{ p.item.name }}</h2>
+    <p class="muted">{{ p.where }}</p>
+    @if (p.problems.includes('outside')) { <p class="warn">{{ t('plano.fuera') }}</p> }
+    @if (p.problems.includes('tooHigh')) { <p class="warn">{{ t('plano.alto') }}</p> }
+    <div class="row">
+      @if (editing()) {
+        <button type="button" class="btn" (click)="startPlacing(p.item.id)">{{ t('plano.mover') }}</button>
+        @if (p.item.place) {
+          <button type="button" class="btn" (click)="rotate(p.item.id)"><app-ic name="refresh" />{{ t('plano.girar') }}</button>
+          <button type="button" class="btn" (click)="unplace(p.item.id)">{{ t('plano.quitar') }}</button>
+        }
+        <button type="button" class="btn danger" (click)="remove(p.item.id, p.item.number)">{{ t('tresd.eliminar') }}</button>
+      }
+      <a class="btn pri" [routerLink]="['/bulto', p.item.id]">{{ t('plano.ficha') }}</a>
+    </div>
+  </section>
+}
+
+@if (editing()) {
+  @if (furniture(); as f) {
+    <section class="card">
+      <h2>{{ f.name }}</h2>
+      <div class="row">
+        <button type="button" class="btn" (click)="rotate(f.id)"><app-ic name="refresh" />{{ t('plano.girar') }}</button>
+        <a class="btn" [routerLink]="['/mueble', f.id, 'editar']">{{ t('plano.editar') }}</a>
+      </div>
+    </section>
+  }
+  <p><button type="button" class="btn pri" (click)="add()"><app-ic name="plus" />{{ t('tresd.anadir') }}</button></p>
+  @if (unplaced().length) {
+    <h2>{{ t('plano.sinColocar') }}</h2>
+    <div class="chips">
+      @for (i of unplaced(); track i.id) {
+        <button type="button" class="chip" [attr.aria-pressed]="store.placing() === i.id" (click)="startPlacing(i.id)">#{{ i.number }} {{ i.name }}</button>
+      }
+    </div>
+  }
+}
