@@ -1,18 +1,19 @@
 /** «¿Dónde cabe?»: huecos estables para unas medidas, en el suelo, sobre otros bultos o en baldas. */
 import { Doc, Size, findLevel } from './doc';
-import { Rect, Solid, bounds, footprint, furnitureSolid, layout, overlaps } from './geometry';
+import { Rect, Solid, bounds, ceilingAt, footprint, furnitureSolid, layout, overlaps } from './geometry';
 
-/** Fondo libre que se respeta delante de la puerta. */
+/** Fondo libre que se respeta delante de la puerta (si abre hacia dentro, todo su giro). */
 const DOOR_CLEARANCE = 60;
 
 export interface Spot { level: string; x: number; y: number; rotated: boolean; z: number; on: string }
 
 export function doorZone(doc: Doc): Rect {
   const { door, w, d } = doc.room;
-  if (door.wall === 'north') return { x: door.offset, y: 0, w: door.width, d: DOOR_CLEARANCE };
-  if (door.wall === 'south') return { x: door.offset, y: d - DOOR_CLEARANCE, w: door.width, d: DOOR_CLEARANCE };
-  if (door.wall === 'west') return { x: 0, y: door.offset, w: DOOR_CLEARANCE, d: door.width };
-  return { x: w - DOOR_CLEARANCE, y: door.offset, w: DOOR_CLEARANCE, d: door.width };
+  const depth = door.opens === 'in' ? Math.max(door.width, DOOR_CLEARANCE) : DOOR_CLEARANCE;
+  if (door.wall === 'north') return { x: door.offset, y: 0, w: door.width, d: depth };
+  if (door.wall === 'south') return { x: door.offset, y: d - depth, w: door.width, d: depth };
+  if (door.wall === 'west') return { x: 0, y: door.offset, w: depth, d: door.width };
+  return { x: w - depth, y: door.offset, w: depth, d: door.width };
 }
 
 const contains = (outer: Rect, inner: Rect): boolean =>
@@ -27,7 +28,7 @@ export function findSpots(doc: Doc, size: Size, ignore = '', max = 8): Spot[] {
 
   for (const space of ['', ...levels]) {
     const room = bounds(doc, space);
-    const here: Solid[] = [...(space ? [] : doc.furniture.map(furnitureSolid)), ...solids.values()].filter((s) => s.space === space);
+    const here: Solid[] = [...(space ? [] : doc.furniture.filter((f) => !f.z).map(furnitureSolid)), ...solids.values()].filter((s) => s.space === space);
     for (const rotated of size.w === size.d ? [false] : [false, true]) {
       const { w, d } = footprint(size, rotated);
       const axis = (length: number, side: number, edges: [number, number][]) =>
@@ -41,7 +42,7 @@ export function findSpots(doc: Doc, size: Size, ignore = '', max = 8): Spot[] {
           const rect = { x, y, w, d };
           const under = here.filter((s) => overlaps(s, rect));
           const z = under.reduce((m, s) => Math.max(m, s.z + s.h), 0);
-          if (z + size.h > room.h) continue;
+          if (z + size.h > (space ? room.h : ceilingAt(doc, rect))) continue;
           // Apoyado por completo en algo, nunca en voladizo.
           const support = under.find((s) => s.z + s.h === z && contains(s, rect));
           if (z > 0 && !support) continue;

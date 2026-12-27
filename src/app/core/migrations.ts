@@ -33,6 +33,21 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Puerta con sentido de apertura, vigas, luces, enchufes y bultos redondos.
+    to: 4,
+    up(doc) {
+      const door = (doc['room'] as Loose | undefined)?.['door'] as Loose | undefined;
+      if (door) {
+        door['height'] ??= 200;
+        door['hinge'] ??= 'left';
+        door['opens'] ??= 'out';
+      }
+      doc['fixtures'] ??= [];
+      for (const f of rows(doc['furniture'])) f['z'] ??= 0;
+      for (const i of rows(doc['items'])) i['shape'] ??= 'box';
+    },
+  },
 ];
 
 /** Lleva un documento a la versión actual y lo sanea. No modifica el original. */

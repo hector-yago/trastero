@@ -1,14 +1,17 @@
 /** Dibujo WebGL de la escena. Solo adapta `Box[]` a three: la geometría está en `scene.ts`. */
 import {
-  AmbientLight, BoxGeometry, CanvasTexture, DirectionalLight, EdgesGeometry, LineBasicMaterial, LineSegments, Material, Mesh,
-  MeshLambertMaterial, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer,
+  AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DirectionalLight, EdgesGeometry, LineBasicMaterial, LineSegments,
+  Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Plane, PlaneGeometry, PointLight, Raycaster, RepeatWrapping,
+  SRGBColorSpace, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Size } from './doc';
+import { Fixture, Room } from './doc';
+import { doorShape } from './room';
 import { Box } from './scene';
+import type { Pose } from './walk';
 
 export interface Item3d extends Box { fill: string; ink: string; text: string; dim: boolean; found: boolean }
-export interface Theme3d { floor: string; line: string; furniture: string; accent: string }
+export interface Theme3d { floor: string; wall: string; side: string; ceiling: string; line: string; furniture: string; accent: string }
 /** Lo que hay bajo el dedo: punto de planta (x, y) y altura z. */
 export interface Hit { kind: 'item' | 'board' | 'top' | 'floor'; id: string; x: number; y: number; z: number }
 export interface View3d {
@@ -19,7 +22,9 @@ export interface View3d {
   /** Punto de planta bajo el dedo a una altura dada. */
   plane(clientX: number, clientY: number, height: number): { x: number; y: number } | null;
   orbit(enabled: boolean): void;
-  update(room: Size, boxes: Item3d[], theme: Theme3d): void;
+  update(room: Room, boxes: Item3d[], theme: Theme3d, fixtures: Fixture[]): void;
+  /** En primera persona desde `pose`; `null` vuelve a la vista giratoria. */
+  walk(pose: Pose | null, eye: number): void;
   /** Id del bulto que hay bajo el punto de la pantalla. */
   pick(clientX: number, clientY: number): string | null;
   dispose(): void;
@@ -60,8 +65,10 @@ export function createView(canvas: HTMLCanvasElement): View3d {
       const mesh = node as Mesh;
       mesh.geometry?.dispose();
       const material = mesh.material as Material | undefined;
-      (material as MeshLambertMaterial | undefined)?.map?.dispose();
-      material?.dispose();
+      for (const one of material ? [material].flat() : []) {
+        (one as MeshLambertMaterial).map?.dispose();
+        one.dispose();
+      }
     });
     stage.clear();
     items.length = 0;
@@ -78,12 +85,12 @@ export function createView(canvas: HTMLCanvasElement): View3d {
   const pickItem = (clientX: number, clientY: number): string | null => {
     const hits = rayAt(clientX, clientY).intersectObjects(items);
     // Con una búsqueda activa, lo atenuado no estorba al tocar.
-    const hit = hits.find((h) => !((h.object as Mesh).material as MeshLambertMaterial).transparent) ?? hits[0];
+    const hit = hits.find((h) => ![(h.object as Mesh).material].flat()[0].transparent) ?? hits[0];
     return (hit?.object.userData['id'] as string | undefined) ?? null;
   };
 
-  const solid = (box: { x: number; y: number; z: number; w: number; d: number; h: number }, material: Material) => {
-    const mesh = new Mesh(new BoxGeometry(box.w, box.h, box.d), material);
+  const solid = (box: Box, material: Material | Material[], geometry: BufferGeometry = new BoxGeometry(box.w, box.h, box.d)) => {
+    const mesh = new Mesh(geometry, material);
     mesh.position.set(box.x + box.w / 2, box.z + box.h / 2, box.y + box.d / 2);
     stage.add(mesh);
     return mesh;
@@ -96,8 +103,72 @@ export function createView(canvas: HTMLCanvasElement): View3d {
     stage.add(lines);
   };
 
+  const itemMesh = (box: Item3d) => {
+    const look = { transparent: box.dim, opacity: box.dim ? 0.15 : 1 };
+    const top = new MeshLambertMaterial({ map: face(box), ...look });
+    if (!box.round) return solid(box, top);
+    // En un cilindro el número se repite alrededor para verlo desde cualquier lado.
+    const side = face(box);
+    side.wrapS = RepeatWrapping;
+    side.repeat.set(3, 1);
+    return solid(box, [new MeshLambertMaterial({ map: side, ...look }), top, top], new CylinderGeometry(box.w / 2, box.w / 2, box.h, 32));
+  };
+
+  const flat = (width: number, height: number, color: string, x: number, y: number, z: number, rx = 0, ry = 0) => {
+    const mesh = new Mesh(new PlaneGeometry(width, height), new MeshLambertMaterial({ color }));
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, 0);
+    stage.add(mesh);
+    return mesh;
+  };
+
+  /** Paredes y techo de una sola cara: desde fuera no tapan lo de dentro. */
+  const shell = (room: Room, theme: Theme3d) => {
+    const { w, d, h } = room;
+    flat(w, h, theme.wall, w / 2, h / 2, 0);
+    flat(w, h, theme.wall, w / 2, h / 2, d, 0, Math.PI);
+    flat(d, h, theme.side, 0, h / 2, d / 2, 0, Math.PI / 2);
+    flat(d, h, theme.side, w, h / 2, d / 2, 0, -Math.PI / 2);
+    flat(w, d, theme.ceiling, w / 2, h, d / 2, Math.PI / 2);
+  };
+
+  const door = (room: Room, theme: Theme3d) => {
+    const { hinge, free, leaf } = doorShape(room);
+    const height = Math.min(room.door.height, room.h);
+    const { wall } = room.door;
+    const inset = wall === 'north' || wall === 'west' ? 0.6 : -0.6;
+    const flatX = wall === 'north' || wall === 'south';
+    const turn = { north: 0, south: Math.PI, west: Math.PI / 2, east: -Math.PI / 2 }[wall];
+    flat(Math.hypot(free.x - hinge.x, free.y - hinge.y), height, theme.line,
+      (hinge.x + free.x) / 2 + (flatX ? 0 : inset), height / 2, (hinge.y + free.y) / 2 + (flatX ? inset : 0), 0, turn);
+    const panel = new Mesh(
+      new BoxGeometry(Math.max(Math.abs(leaf.x - hinge.x), 4), height, Math.max(Math.abs(leaf.y - hinge.y), 4)),
+      new MeshLambertMaterial({ color: '#a97c50' }),
+    );
+    panel.position.set((hinge.x + leaf.x) / 2, height / 2, (hinge.y + leaf.y) / 2);
+    stage.add(panel);
+  };
+
+  const point = (fixture: Fixture, theme: Theme3d) => {
+    const light = fixture.kind === 'light';
+    const mesh = new Mesh(
+      light ? new SphereGeometry(7, 16, 12) : new BoxGeometry(9, 9, 9),
+      new MeshBasicMaterial({ color: light ? '#ffd54a' : theme.line }),
+    );
+    mesh.position.set(fixture.x, fixture.z, fixture.y);
+    stage.add(mesh);
+    if (light) {
+      const glow = new PointLight('#fff2cc', 0.8, 0, 0);
+      glow.position.set(fixture.x, fixture.z - 10, fixture.y);
+      stage.add(glow);
+    }
+  };
+
+  /** Cámara de la vista giratoria mientras se camina. */
+  let orbiting: Vector3 | null = null;
+
   return {
-    update(room, boxes, theme) {
+    update(room, boxes, theme, fixtures) {
       clear();
       const width = canvas.clientWidth || 300;
       const height = canvas.clientHeight || 300;
@@ -115,21 +186,26 @@ export function createView(canvas: HTMLCanvasElement): View3d {
       floor.userData = { kind: 'floor', id: '' };
       solids.push(floor);
       stage.add(floor);
-      const walls = new Mesh(new BoxGeometry(room.w, room.h, room.d));
-      walls.position.set(room.w / 2, room.h / 2, room.d / 2);
-      edges(walls, theme.line);
+      const outline = new Mesh(new BoxGeometry(room.w, room.h, room.d));
+      outline.position.set(room.w / 2, room.h / 2, room.d / 2);
+      edges(outline, theme.line);
+      shell(room, theme);
+      door(room, theme);
+      for (const fixture of fixtures) point(fixture, theme);
 
       for (const box of boxes) {
         if (box.kind === 'item') {
-          const mesh = solid(box, new MeshLambertMaterial({ map: face(box), transparent: box.dim, opacity: box.dim ? 0.15 : 1 }));
+          const mesh = itemMesh(box);
           mesh.userData = { kind: 'item', id: box.id };
           items.push(mesh);
           solids.push(mesh);
           edges(mesh, box.found ? theme.accent : theme.line, box.found);
         } else {
           const whole = box.kind === 'furniture';
-          const mesh = solid(box, new MeshLambertMaterial({ color: theme.furniture, transparent: whole, opacity: whole ? 0.12 : 1, depthWrite: !whole }));
-          mesh.userData = { kind: whole ? 'top' : 'board', id: box.id };
+          // Estanterías y armarios, casi transparentes; lo que cuelga, a medias para ver lo de debajo.
+          const opacity = !whole ? 1 : box.hanging ? 0.6 : box.opaque ? 1 : 0.12;
+          const mesh = solid(box, new MeshLambertMaterial({ color: theme.furniture, transparent: opacity < 1, opacity, depthWrite: opacity > 0.5 }));
+          mesh.userData = { kind: !whole ? 'board' : box.hanging ? 'beam' : 'top', id: box.id };
           solids.push(mesh);
           if (whole) edges(mesh, theme.line);
         }
@@ -148,14 +224,18 @@ export function createView(canvas: HTMLCanvasElement): View3d {
     grab(clientX, clientY) {
       const item = pickItem(clientX, clientY);
       if (item) return item;
-      const hit = rayAt(clientX, clientY).intersectObjects(solids).find((h) => h.object.userData['kind'] === 'top');
+      const hit = rayAt(clientX, clientY).intersectObjects(solids).find((h) => h.object.userData['kind'] === 'top' || h.object.userData['kind'] === 'beam');
       return (hit?.object.userData['id'] as string | undefined) ?? null;
     },
     surface(clientX, clientY, ignore) {
       // De un mueble solo vale la cara de arriba: por los lados se ve a través y cuentan las baldas.
       const hit = rayAt(clientX, clientY)
         .intersectObjects(solids)
-        .find((h) => h.object.userData['id'] !== ignore && (h.object.userData['kind'] !== 'top' || (h.face?.normal.y ?? 0) > 0.5));
+        .find((h) => {
+          const kind = h.object.userData['kind'];
+          // Sobre lo que cuelga no se deja nada.
+          return h.object.userData['id'] !== ignore && kind !== 'beam' && (kind !== 'top' || (h.face?.normal.y ?? 0) > 0.5);
+        });
       if (!hit) return null;
       const { kind, id } = hit.object.userData as { kind: Hit['kind']; id: string };
       return { kind, id, x: hit.point.x, y: hit.point.z, z: hit.point.y };
@@ -166,6 +246,27 @@ export function createView(canvas: HTMLCanvasElement): View3d {
     },
     orbit(enabled) {
       controls.enabled = enabled;
+    },
+    walk(pose, eye) {
+      if (!pose) {
+        if (!orbiting) return;
+        camera.position.copy(orbiting);
+        orbiting = null;
+        camera.fov = 45;
+        camera.updateProjectionMatrix();
+        controls.enabled = true;
+        controls.update();
+        draw();
+        return;
+      }
+      orbiting ??= camera.position.clone();
+      controls.enabled = false;
+      camera.fov = 75;
+      camera.updateProjectionMatrix();
+      camera.position.set(pose.x, eye, pose.y);
+      const flatness = Math.cos(pose.pitch);
+      camera.lookAt(pose.x + Math.cos(pose.yaw) * flatness, eye + Math.sin(pose.pitch), pose.y + Math.sin(pose.yaw) * flatness);
+      draw();
     },
     dispose() {
       clear();

@@ -1,3 +1,4 @@
+import { newDoc } from '../core/doc';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -168,14 +169,14 @@ describe('Plano', () => {
     const doc = emptyRoom([item(1, { place: at(400, 0, 1) })]);
     doc.furniture = [shelf(0, 300)];
     await plan(doc);
-    expect(el(f).querySelector('svg.plan')!.getAttribute('viewBox')).toBe('-8 -8 456 356');
+    expect(el(f).querySelector('svg.plan')!.getAttribute('viewBox')).toBe('-10 -10 460 360');
     expect(el(f).querySelectorAll('g.bad').length).toBe(2);
   });
 
   it('mueve y gira muebles', async () => {
     const doc = emptyRoom();
     doc.furniture = [shelf()];
-    doc.room.door = { wall: 'east', offset: 10, width: 80 };
+    doc.room.door = { ...newDoc().room.door, wall: 'east', offset: 10, width: 80 };
     await plan(doc);
     pointer('pointerdown', 10, 10, 'f');
     pointer('pointermove', 60, 60);
@@ -308,7 +309,7 @@ describe('Ajustes', () => {
     type(f, 'input[formControlName=w]', '1');
     await click(f, 'Guardar medidas');
     expect(text(f)).toContain('Las medidas van de 50 a 2000 cm');
-    await click(f, 'Añadir hueco ocupado');
+    await click(f, 'Añadir pilar o hueco ocupado');
     expect(store.doc()!.furniture[0].kind).toBe('obstacle');
     await click(f, 'Oscuro');
     expect(document.documentElement.dataset['theme']).toBe('dark');

@@ -2,19 +2,14 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ParsedBackup } from '../core/backup';
-import { FURNITURE_KINDS, FurnitureKind, WALLS, Wall, defaultSections, newId } from '../core/doc';
+import { FURNITURE_KINDS, FurnitureKind } from '../core/doc';
 import { pickFile } from '../core/files';
+import { addFurniture } from '../core/room';
 import { Store } from '../core/store';
 import { t } from '../core/t';
 import { THEMES, Theme, applyTheme, readTheme } from '../core/theme';
 import { MAX_CM, MAX_TEXT } from '../core/validate';
 import { APP_VERSION } from '../version';
-
-const NEW_SIZE: Record<FurnitureKind, { w: number; d: number; h: number }> = {
-  shelf: { w: 90, d: 40, h: 180 },
-  wardrobe: { w: 100, d: 55, h: 200 },
-  obstacle: { w: 30, d: 30, h: 250 },
-};
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({ value: i + 1, name: new Date(2000, i, 1).toLocaleDateString('es-ES', { month: 'long' }) }));
 
@@ -40,7 +35,6 @@ export class SettingsPage implements OnInit {
   protected readonly store = inject(Store);
   private readonly fb = inject(FormBuilder).nonNullable;
 
-  protected readonly walls = WALLS;
   protected readonly kinds = FURNITURE_KINDS;
   protected readonly themes = THEMES;
   protected readonly version = APP_VERSION;
@@ -48,10 +42,8 @@ export class SettingsPage implements OnInit {
   protected pick = pickFile;
 
   private readonly side = [Validators.required, Validators.min(50), Validators.max(MAX_CM)];
-  private readonly span = [Validators.required, Validators.min(0), Validators.max(MAX_CM)];
   protected readonly room = this.fb.group({
     w: [250, this.side], d: [200, this.side], h: [250, this.side], measured: [false],
-    wall: ['south' as Wall], offset: [0, this.span], width: [80, this.span],
   });
   protected readonly theme = signal<Theme>(readTheme());
   protected readonly preview = signal<ParsedBackup | null>(null);
@@ -81,8 +73,8 @@ export class SettingsPage implements OnInit {
   }
 
   private fill(): void {
-    const { door, ...room } = this.store.doc()!.room;
-    this.room.reset({ ...room, ...door });
+    const { w, d, h, measured } = this.store.doc()!.room;
+    this.room.reset({ w, d, h, measured });
   }
 
   private async refreshAuto(): Promise<void> {
@@ -97,18 +89,12 @@ export class SettingsPage implements OnInit {
     }
     const v = this.room.getRawValue();
     await this.store.change((doc) => {
-      doc.room = {
-        w: Math.round(v.w), d: Math.round(v.d), h: Math.round(v.h), measured: v.measured,
-        door: { wall: v.wall, offset: Math.round(v.offset), width: Math.round(v.width) },
-      };
+      Object.assign(doc.room, { w: Math.round(v.w), d: Math.round(v.d), h: Math.round(v.h), measured: v.measured });
     }, t('ajustes.trastero.guardado'));
   }
 
   protected async addFurniture(kind: FurnitureKind): Promise<void> {
-    await this.store.change((doc) => {
-      const size = { ...NEW_SIZE[kind] };
-      doc.furniture.push({ id: newId(), kind, name: t('muebles.' + kind), size, x: 0, y: 0, rotated: false, sections: defaultSections(kind, size) });
-    });
+    await this.store.change((doc) => addFurniture(doc, kind, t('muebles.' + kind)));
   }
 
   protected async addSeason(tag: HTMLInputElement, from: string, to: string): Promise<void> {

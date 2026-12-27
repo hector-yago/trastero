@@ -1,8 +1,12 @@
 /** Dónde está cada cosa en el espacio, en cm: x a lo ancho, z a lo alto, y en la planta. */
-import { Doc, Furniture, findLevel } from './doc';
+import { Doc, Furniture, findLevel, hasSections } from './doc';
 import { Solid, footprint, furnitureSolid } from './geometry';
 
-export interface Box { id: string; kind: 'furniture' | 'board' | 'item'; x: number; y: number; z: number; w: number; d: number; h: number }
+/** `opaque`: mueble macizo (mesa, pilar, viga). `hanging`: cuelga y no apoya en el suelo. */
+export interface Box {
+  id: string; kind: 'furniture' | 'board' | 'item'; x: number; y: number; z: number; w: number; d: number; h: number;
+  round?: boolean; opaque?: boolean; hanging?: boolean;
+}
 
 const BOARD = 2;
 
@@ -27,7 +31,10 @@ export function scene(doc: Doc, solids: Map<string, Solid>): Box[] {
   const boxes: Box[] = [];
   for (const f of doc.furniture) {
     const solid = furnitureSolid(f);
-    boxes.push({ id: f.id, kind: 'furniture', x: solid.x, y: solid.y, z: 0, w: solid.w, d: solid.d, h: solid.h });
+    boxes.push({
+      id: f.id, kind: 'furniture', x: solid.x, y: solid.y, z: solid.z, w: solid.w, d: solid.d, h: solid.h,
+      ...(hasSections(f.kind) ? {} : { opaque: true }), ...(f.z ? { hanging: true } : {}),
+    });
     let along = 0;
     for (const section of f.sections) {
       let z = 0;
@@ -38,15 +45,17 @@ export function scene(doc: Doc, solids: Map<string, Solid>): Box[] {
       along += section.w;
     }
   }
+  const round = new Set(doc.items.filter((i) => i.shape === 'round').map((i) => i.id));
   for (const s of solids.values()) {
+    const shape = round.has(s.id) ? { round: true } : {};
     if (!s.space) {
-      boxes.push({ id: s.id, kind: 'item', x: s.x, y: s.y, z: s.z, w: s.w, d: s.d, h: s.h });
+      boxes.push({ id: s.id, kind: 'item', x: s.x, y: s.y, z: s.z, w: s.w, d: s.d, h: s.h, ...shape });
       continue;
     }
     const ref = findLevel(doc, s.space)!;
     const offset = ref.furniture.sections.slice(0, ref.sectionIndex).reduce((sum, x) => sum + x.w, 0);
     const floor = ref.section.levels.slice(0, ref.levelIndex).reduce((sum, l) => sum + l.h, 0);
-    boxes.push({ id: s.id, kind: 'item', ...onFurniture(doc, ref.furniture, offset + s.x, 0, s.w, s.d), z: floor + BOARD + s.z, h: s.h });
+    boxes.push({ id: s.id, kind: 'item', ...onFurniture(doc, ref.furniture, offset + s.x, 0, s.w, s.d), z: floor + BOARD + s.z, h: s.h, ...shape });
   }
   return boxes;
 }

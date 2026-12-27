@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Furniture, Section, dropOrphans, newId } from '../core/doc';
+import { Furniture, Section, dropOrphans, hasSections, newId } from '../core/doc';
 import { Store } from '../core/store';
 import { t } from '../core/t';
 import { MAX_CM, MAX_TEXT } from '../core/validate';
@@ -17,12 +17,14 @@ export class FurnitureFormPage implements OnInit {
   readonly id = input.required<string>();
 
   protected readonly t = t;
+  protected readonly hasSections = hasSections;
   private readonly store = inject(Store);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly size = [Validators.required, Validators.min(1), Validators.max(MAX_CM)];
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(MAX_TEXT)]], w: [0, this.size], d: [0, this.size], h: [0, this.size],
+    z: [0, [Validators.required, Validators.min(0), Validators.max(MAX_CM)]],
   });
   protected readonly furniture = signal<Furniture | null>(null);
   /** Copia editable; las baldas se guardan de abajo arriba y se muestran de arriba abajo. */
@@ -33,7 +35,7 @@ export class FurnitureFormPage implements OnInit {
     const f = this.store.doc()!.furniture.find((x) => x.id === this.id()) ?? null;
     this.furniture.set(f);
     if (!f) return;
-    this.form.reset({ name: f.name, ...f.size });
+    this.form.reset({ name: f.name, ...f.size, z: f.z });
     this.sections.set(structuredClone(f.sections));
   }
 
@@ -86,7 +88,7 @@ export class FurnitureFormPage implements OnInit {
     const ok = await this.store.change((doc) => {
       const f = doc.furniture.find((x) => x.id === this.id());
       if (!f) return;
-      Object.assign(f, { name: v.name.trim(), size: { w: Math.round(v.w), d: Math.round(v.d), h: Math.round(v.h) }, sections });
+      Object.assign(f, { name: v.name.trim(), size: { w: Math.round(v.w), d: Math.round(v.d), h: Math.round(v.h) }, z: Math.round(v.z), sections });
       dropOrphans(doc);
     }, t('mueble.guardado'));
     if (ok) await this.router.navigate(['/plano']);

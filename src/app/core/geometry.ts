@@ -16,14 +16,15 @@ export const overlaps = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d;
 
 export const furnitureSolid = (f: Furniture): Solid =>
-  ({ id: f.id, space: '', x: f.x, y: f.y, ...footprint(f.size, f.rotated), z: 0, h: f.size.h });
+  ({ id: f.id, space: '', x: f.x, y: f.y, ...footprint(f.size, f.rotated), z: f.z, h: f.size.h });
 
 /**
  * Posición de los bultos colocados, por orden de colocación: cada uno descansa sobre lo más alto
  * que pisa en su mismo espacio (en el suelo, también los muebles).
  */
 export function layout(doc: Doc): Map<string, Solid> {
-  const below: Solid[] = doc.furniture.map(furnitureSolid);
+  // Lo que cuelga (vigas, techo bajo) no sirve de apoyo.
+  const below: Solid[] = doc.furniture.filter((f) => !f.z).map(furnitureSolid);
   const result = new Map<string, Solid>();
   // Lo que está fuera no ocupa sitio.
   const placed = doc.items.filter((i) => i.place && !i.outSince).sort((a, b) => a.place!.seq - b.place!.seq);
@@ -69,6 +70,21 @@ export function issues(solid: Rect & { z: number; h: number }, space: Size): Iss
   if (solid.x < 0 || solid.y < 0 || solid.x + solid.w > space.w || solid.y + solid.d > space.d) out.push('outside');
   if (solid.z + solid.h > space.h) out.push('tooHigh');
   return out;
+}
+
+/** Altura libre sobre una huella del suelo: la del trastero o la de la viga más baja que pise. */
+export function ceilingAt(doc: Doc, rect: Rect, ignore = ''): number {
+  return doc.furniture
+    .filter((f) => f.z > 0 && f.id !== ignore)
+    .map(furnitureSolid)
+    .filter((s) => overlaps(s, rect))
+    .reduce((m, s) => Math.min(m, s.z), doc.room.h);
+}
+
+/** Problemas de un bulto o mueble donde está: se sale o no cabe en alto. */
+export function problems(doc: Doc, solid: Solid): Issue[] {
+  const space = bounds(doc, solid.space);
+  return issues(solid, solid.space ? space : { ...space, h: ceilingAt(doc, solid, solid.id) });
 }
 
 const snapAxis = (value: number, size: number, max: number, edges: number[]): number => {

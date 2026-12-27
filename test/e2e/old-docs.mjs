@@ -19,4 +19,11 @@ const v2 = {
   items: v1.items.map((i) => ({ ...i, photos: [], place: i.place && { ...i.place, level: '' } })),
 };
 
-export const OLD_DOCS = [[1, 1, v1], [2, 2, v2]];
+const v3 = {
+  ...v2,
+  version: 3,
+  seasons: [],
+  items: v2.items.map((i) => ({ ...i, outSince: '' })),
+};
+
+export const OLD_DOCS = [[1, 1, v1], [2, 2, v2], [3, 2, v3]];

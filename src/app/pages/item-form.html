@@ -16,9 +16,12 @@
 
     <fieldset>
       <legend>{{ t('ficha.medidas') }}</legend>
+      <div class="seg" role="group" [attr.aria-label]="t('ficha.forma')">
+        @for (s of shapes; track s) { <button type="button" [attr.aria-pressed]="shape() === s" (click)="shape.set(s)">{{ t('formas.' + s) }}</button> }
+      </div>
       <div class="cols">
-        <label class="field">{{ t('ficha.largo') }}<input type="number" inputmode="numeric" min="1" formControlName="w" /></label>
-        <label class="field">{{ t('ficha.fondo') }}<input type="number" inputmode="numeric" min="1" formControlName="d" /></label>
+        <label class="field">{{ t(shape() === 'round' ? 'ficha.diametro' : 'ficha.largo') }}<input type="number" inputmode="numeric" min="1" formControlName="w" /></label>
+        @if (shape() !== 'round') { <label class="field">{{ t('ficha.fondo') }}<input type="number" inputmode="numeric" min="1" formControlName="d" /></label> }
         <label class="field">{{ t('ficha.alto') }}<input type="number" inputmode="numeric" min="1" formControlName="h" /></label>
       </div>
       <div class="chips">

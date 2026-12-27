@@ -8,15 +8,7 @@
       <label class="field">{{ t('ajustes.trastero.fondo') }}<input type="number" inputmode="numeric" formControlName="d" /></label>
       <label class="field">{{ t('ajustes.trastero.alto') }}<input type="number" inputmode="numeric" formControlName="h" /></label>
     </div>
-    <div class="cols">
-      <label class="field">{{ t('ajustes.trastero.puertaPared') }}
-        <select formControlName="wall">
-          @for (w of walls; track w) { <option [value]="w">{{ t('paredes.' + w) }}</option> }
-        </select>
-      </label>
-      <label class="field">{{ t('ajustes.trastero.puertaDistancia') }}<input type="number" inputmode="numeric" formControlName="offset" /></label>
-      <label class="field">{{ t('ajustes.trastero.puertaAncho') }}<input type="number" inputmode="numeric" formControlName="width" /></label>
-    </div>
+    <p class="muted">{{ t('ajustes.trastero.puerta') }}</p>
     <label class="check"><input type="checkbox" formControlName="measured" />{{ t('ajustes.trastero.medido') }}</label>
     @if (error()) { <p class="warn" role="alert">{{ error() }}</p> }
     <button type="submit" class="btn pri">{{ t('ajustes.trastero.guardar') }}</button>

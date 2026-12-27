@@ -5,6 +5,7 @@ import { elevation } from './elevation';
 import { blockers, bounds, layout } from './geometry';
 import { migrateDoc } from './migrations';
 import { moveItem, rotate, snapAt } from './placement';
+import { addFurniture } from './room';
 import { levelName, whereIs } from './where';
 import { DOC_V1 } from './v1.fixture';
 
@@ -13,10 +14,10 @@ describe('migración 1 → 2', () => {
     const { doc, from } = migrateDoc(DOC_V1);
     expect(from).toBe(1);
     expect(doc.items).toEqual(
-      DOC_V1.items.map((i) => ({ ...i, photos: [], outSince: '', contents: i.contents.map((c) => ({ ...c, outSince: '' })), place: i.place ? { ...i.place, level: '' } : null })),
+      DOC_V1.items.map((i) => ({ ...i, photos: [], outSince: '', shape: 'box', contents: i.contents.map((c) => ({ ...c, outSince: '' })), place: i.place ? { ...i.place, level: '' } : null })),
     );
     expect(doc.furniture.map((f) => f.sections.map((s) => s.levels.length))).toEqual([[4], [3, 2], []]);
-    expect(doc.room).toEqual(DOC_V1.room);
+    expect(doc.room).toMatchObject(DOC_V1.room);
   });
 });
 
@@ -45,9 +46,9 @@ describe('baldas', () => {
     expect(levelName(d, 'l2')).toBe('balda 2');
     expect(levelName(d, 'nada')).toBe('');
     expect(whereIs(d, d.items[2], layout(d))).toBe('Estantería, balda 2');
-    expect(levelName(newDoc(), newDoc().furniture[1].sections[1].levels[0].id)).toBe('');
     const full = newDoc();
-    expect(levelName(full, full.furniture[1].sections[1].levels[0].id)).toBe('hueco 2, balda 1');
+    addFurniture(full, 'wardrobe', 'Armario');
+    expect(levelName(full, full.furniture[0].sections[1].levels[0].id)).toBe('hueco 2, balda 1');
   });
 
   it('coloca, gira y suelta lo que se queda sin balda', () => {

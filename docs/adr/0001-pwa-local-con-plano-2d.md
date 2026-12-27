@@ -15,3 +15,6 @@ PWA Angular con datos solo en el dispositivo. Se coloca sobre una planta 2D en S
 
 ## Cambio posterior (2026-12-27, 0.5.0)
 La vista 3D deja de ser solo de consulta: añade un modo «Editar» para mover muebles y cajas, añadirlas y eliminarlas. El plano 2D sigue siendo la forma precisa de colocar. Sin cambios de datos ni dependencias.
+
+## Cambio posterior (2026-12-27, 0.6.0)
+A petición del usuario, para que la use también otra gente: el trastero nuevo empieza vacío (antes traía estantería y armario), se añaden pilares, vigas, mesas, luces y enchufes, la puerta se edita en el plano, hay bultos redondos y la vista 3D permite caminar. Esquema 4. Alternativa descartada: plantillas de trastero al empezar (más pantallas para lo mismo). Límite asumido: los choques y el apilado tratan lo redondo como su cuadrado envolvente.

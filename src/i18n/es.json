@@ -31,9 +31,11 @@
   "muebles": {
     "shelf": "Estantería",
     "wardrobe": "Armario",
-    "obstacle": "Hueco ocupado",
+    "obstacle": "Pilar o hueco ocupado",
     "balda": "balda {level}",
-    "huecoBalda": "hueco {section}, balda {level}"
+    "huecoBalda": "hueco {section}, balda {level}",
+    "table": "Mesa o banco",
+    "beam": "Viga o techo bajo"
   },
   "colores": {
     "carton": "Cartón",
@@ -68,7 +70,7 @@
     "girar": "Girar",
     "quitar": "Quitar del plano",
     "ficha": "Abrir ficha",
-    "editar": "Editar mueble",
+    "editar": "Editar medidas",
     "altura": "Altura de la base: {z} cm",
     "suelo": "En el suelo",
     "fuera": "Se sale del trastero.",
@@ -84,7 +86,11 @@
     "en": "En {name}",
     "abrir": "Abrir",
     "guardados": "{count} dentro",
-    "etiquetaAlzado": "Alzado de la pared"
+    "etiquetaAlzado": "Alzado de la pared",
+    "anadir": "Añadir al trastero",
+    "bulto": "Bulto",
+    "anadido": "Añadido. Arrástralo a su sitio.",
+    "eliminado": "Quitado."
   },
   "bultos": {
     "titulo": "Bultos ({count})",
@@ -140,16 +146,18 @@
     "anadirFoto": "Añadir foto",
     "quitarFoto": "Quitar la foto {n}",
     "ampliar": "Ampliar {name}",
-    "cerrarFoto": "Cerrar foto"
+    "cerrarFoto": "Cerrar foto",
+    "forma": "Forma",
+    "diametro": "Diámetro"
   },
   "mueble": {
-    "titulo": "Mueble",
+    "titulo": "Elemento",
     "nombre": "Nombre",
     "guardar": "Guardar",
     "eliminar": "Eliminar",
-    "guardado": "Mueble guardado.",
-    "eliminado": "Mueble eliminado.",
-    "noExiste": "Ese mueble ya no existe.",
+    "guardado": "Guardado.",
+    "eliminado": "Eliminado.",
+    "noExiste": "Ese elemento ya no existe.",
     "revisa": "Revisa las medidas.",
     "columnas": "Huecos y baldas",
     "columnasNota": "Cada hueco es una columna; la altura es el espacio libre de cada balda, de arriba abajo.",
@@ -160,7 +168,9 @@
     "anadirBalda": "Añadir balda",
     "quitarHueco": "Quitar hueco",
     "anadirHueco": "Añadir hueco",
-    "noCaben": "La suma de alturas o anchos es mayor que el mueble."
+    "noCaben": "La suma de alturas o anchos es mayor que el mueble.",
+    "alturaSuelo": "Altura desde el suelo (cm)",
+    "vigaNota": "Para un techo más bajo, pon su ancho y fondo, y como alto lo que baja desde el techo."
   },
   "buscar": {
     "titulo": "Buscar",
@@ -182,15 +192,13 @@
       "fondo": "Fondo",
       "alto": "Alto",
       "medido": "Las medidas están comprobadas",
-      "puertaPared": "Puerta: pared",
-      "puertaDistancia": "Distancia",
-      "puertaAncho": "Ancho puerta",
       "guardar": "Guardar medidas",
       "guardado": "Medidas guardadas.",
-      "revisa": "Las medidas van de 50 a 2000 cm."
+      "revisa": "Las medidas van de 50 a 2000 cm.",
+      "puerta": "La puerta se edita tocándola en el plano."
     },
     "muebles": {
-      "titulo": "Muebles",
+      "titulo": "Muebles, pilares y vigas",
       "anadir": "Añadir {kind}",
       "nota": "Se colocan arrastrándolos en el plano."
     },
@@ -321,6 +329,41 @@
     "editar": "Editar",
     "anadir": "Añadir caja",
     "eliminar": "Eliminar",
-    "ayudaEditar": "Arrastra una caja o un mueble para moverlo. Arrastra el suelo para girar la vista."
+    "ayudaEditar": "Arrastra una caja o un mueble para moverlo. Arrastra el suelo para girar la vista.",
+    "caminar": "Caminar",
+    "ayudaCaminar": "Muévete con W A S D o las flechas del teclado, o con los botones. Arrastra para mirar.",
+    "avanzar": "Avanzar",
+    "retroceder": "Retroceder",
+    "pasoIzquierda": "Paso a la izquierda",
+    "pasoDerecha": "Paso a la derecha",
+    "girarIzquierda": "Girar a la izquierda",
+    "girarDerecha": "Girar a la derecha"
+  },
+  "puntos": {
+    "light": "Luz",
+    "socket": "Enchufe",
+    "altura": "Altura desde el suelo (cm)",
+    "nota": "Arrástralo en el plano. Los enchufes se pegan a la pared más cercana.",
+    "quitar": "Quitar"
+  },
+  "puerta": {
+    "titulo": "Puerta",
+    "pared": "Pared",
+    "distancia": "Distancia",
+    "ancho": "Ancho",
+    "alto": "Alto",
+    "abre": "Sentido de apertura",
+    "dentro": "Abre hacia dentro",
+    "fuera": "Abre hacia fuera",
+    "bisagras": "Bisagras",
+    "izquierda": "Bisagras a la izquierda",
+    "derecha": "Bisagras a la derecha",
+    "nota": "Arrástrala en el plano para cambiarla de sitio. Izquierda y derecha, mirándola desde dentro.",
+    "guardada": "Puerta guardada.",
+    "tapada": "Hay algo que no deja abrir la puerta."
+  },
+  "formas": {
+    "box": "Rectangular",
+    "round": "Redonda"
   }
 }

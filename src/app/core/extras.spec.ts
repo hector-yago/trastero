@@ -13,8 +13,8 @@ describe('migración 2 → 3', () => {
     const { doc, from } = migrateDoc(DOC_V2);
     expect(from).toBe(2);
     expect(doc.seasons).toEqual([]);
-    expect(doc.items).toEqual([{ ...DOC_V2.items[0], outSince: '', contents: [{ name: 'Bolas', qty: 20, outSince: '' }] }]);
-    expect(doc.furniture).toEqual(DOC_V2.furniture);
+    expect(doc.items).toEqual([{ ...DOC_V2.items[0], shape: 'box', outSince: '', contents: [{ name: 'Bolas', qty: 20, outSince: '' }] }]);
+    expect(doc.furniture).toEqual(DOC_V2.furniture.map((f) => ({ ...f, z: 0 })));
   });
 });
 
@@ -82,7 +82,7 @@ describe('¿dónde cabe?', () => {
 
   it('usa baldas y apila solo si queda apoyado entero', () => {
     const d = emptyRoom([item(1, { size: { w: 90, d: 40, h: 30 }, place: at(0, 0, 1) })]);
-    d.room = { ...d.room, w: 90, d: 40, door: { wall: 'south', offset: 0, width: 0 } };
+    d.room = { ...d.room, w: 90, d: 40, door: { ...d.room.door, wall: 'south', offset: 0, width: 0 } };
     const on = findSpots(d, { w: 30, d: 30, h: 20 });
     expect(on[0]).toMatchObject({ z: 30, on: '#1' });
     d.furniture = [shelf()];
@@ -94,7 +94,7 @@ describe('¿dónde cabe?', () => {
 
   it('no encuentra hueco para algo enorme y descuenta el propio bulto', () => {
     const d = emptyRoom([item(1, { size: { w: 200, d: 150, h: 100 }, place: at(0, 0, 1) })]);
-    d.room = { ...d.room, w: 200, d: 150, h: 100, door: { wall: 'north', offset: 0, width: 0 } };
+    d.room = { ...d.room, w: 200, d: 150, h: 100, door: { ...d.room.door, wall: 'north', offset: 0, width: 0 } };
     expect(findSpots(d, { w: 200, d: 150, h: 100 })).toEqual([]);
     expect(findSpots(d, { w: 200, d: 150, h: 100 }, 'i1').length).toBe(1);
     expect(findSpots(d, { w: 500, d: 500, h: 10 })).toEqual([]);
@@ -102,7 +102,7 @@ describe('¿dónde cabe?', () => {
 
   it('la zona de la puerta sigue a su pared', () => {
     const d = emptyRoom();
-    const zone = (wall: 'north' | 'east' | 'west') => doorZone({ ...d, room: { ...d.room, door: { wall, offset: 10, width: 80 } } });
+    const zone = (wall: 'north' | 'east' | 'west') => doorZone({ ...d, room: { ...d.room, door: { ...d.room.door, wall, offset: 10, width: 80 } } });
     expect(zone('north')).toEqual({ x: 10, y: 0, w: 80, d: 60 });
     expect(zone('west')).toEqual({ x: 0, y: 10, w: 60, d: 80 });
     expect(zone('east')).toEqual({ x: 190, y: 10, w: 60, d: 80 });

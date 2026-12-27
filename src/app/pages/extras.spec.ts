@@ -222,7 +222,7 @@ describe('Vista 3D', () => {
     return f;
   }
 
-  const fake = () => ({ update: vi.fn(), pick: vi.fn().mockReturnValue('i1'), dispose: vi.fn() });
+  const fake = () => ({ update: vi.fn(), pick: vi.fn().mockReturnValue('i1'), dispose: vi.fn(), walk: vi.fn() });
 
   it('enciende lo buscado, dice qué se toca y libera al salir', async () => {
     await setup();
@@ -255,7 +255,7 @@ describe('Vista 3D', () => {
 describe('Vista 3D · editar', () => {
   type Fake = { create: () => Promise<unknown> };
   const view = () => ({
-    update: vi.fn(), dispose: vi.fn(), orbit: vi.fn(),
+    update: vi.fn(), dispose: vi.fn(), orbit: vi.fn(), walk: vi.fn(),
     pick: vi.fn().mockReturnValue('i1'),
     grab: vi.fn().mockReturnValue('i1'),
     plane: vi.fn((x: number, y: number) => ({ x, y })),

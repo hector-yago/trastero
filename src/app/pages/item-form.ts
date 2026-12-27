@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { pickImageFile } from '../core/photos';
-import { COLORS, ColorKey, Content, ITEM_KINDS, Item, ItemKind, newId, nextNumber, nextSeq } from '../core/doc';
+import { COLORS, ColorKey, Content, ITEM_KINDS, Item, ItemKind, SHAPES, Shape, newId, nextNumber, nextSeq } from '../core/doc';
 import { today } from '../core/out';
 import { shortDate } from '../core/where';
 import { Store } from '../core/store';
@@ -49,6 +49,8 @@ export class ItemFormPage implements OnInit {
 
   protected readonly kinds = ITEM_KINDS;
   protected readonly colors = COLORS;
+  protected readonly shapes = SHAPES;
+  protected readonly shape = signal<Shape>('box');
   protected readonly presets = PRESETS;
 
   private readonly size = [Validators.required, Validators.min(1), Validators.max(MAX_CM)];
@@ -88,6 +90,7 @@ export class ItemFormPage implements OnInit {
     this.existing.set(item);
     this.missing.set(!item && this.id() !== 'nuevo');
     this.color.set(item?.color ?? 'carton');
+    this.shape.set(item?.shape ?? 'box');
     this.tags.set([...(item?.tags ?? [])]);
     this.contents.set((item?.contents ?? []).map((c) => ({ ...c })));
     this.photos.set([...(item?.photos ?? [])]);
@@ -155,6 +158,8 @@ export class ItemFormPage implements OnInit {
   /** Guarda y devuelve el id del bulto, o null si no se pudo. */
   private async persist(): Promise<string | null> {
     this.error.set('');
+    // Lo redondo solo tiene diámetro.
+    if (this.shape() === 'round') this.form.controls.d.setValue(this.form.controls.w.value);
     if (this.form.invalid) {
       this.error.set(t('ficha.revisa'));
       return null;
@@ -172,7 +177,8 @@ export class ItemFormPage implements OnInit {
       // Lo devuelto queda encima de lo que se haya puesto en su sitio mientras tanto.
       if (before?.outSince && !this.outSince() && place) place = { ...place, seq: nextSeq(doc) };
       const data: Item = {
-        id, number: v.number, kind: v.kind, name: v.name.trim(), size: { w: Math.round(v.w), d: Math.round(v.d), h: Math.round(v.h) },
+        id, number: v.number, kind: v.kind, name: v.name.trim(), size: { w: Math.round(v.w), d: Math.round(this.shape() === 'round' ? v.w : v.d), h: Math.round(v.h) },
+        shape: this.shape(),
         color: this.color(), tags: this.tags(), contents: this.contents(), notes: v.notes.trim(),
         photos: this.photos(), place, outSince: this.outSince(),
       };

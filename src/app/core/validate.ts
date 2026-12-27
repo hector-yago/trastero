@@ -2,7 +2,9 @@
  * Saneado del documento leído del almacén o de una copia: es dato no fiable. Se descarta solo lo
  * irrecuperable y se conserva el resto.
  */
-import { COLORS, DOC_VERSION, Doc, FURNITURE_KINDS, Furniture, ITEM_KINDS, Item, Place, Section, Size, WALLS, dropOrphans, newId } from './doc';
+import {
+  COLORS, DOC_VERSION, Doc, FIXTURE_KINDS, FURNITURE_KINDS, Furniture, ITEM_KINDS, Item, Place, SHAPES, Section, Size, WALLS, dropOrphans, newId,
+} from './doc';
 
 export class DocError extends Error {
   constructor(readonly code: 'format' | 'newer') {
@@ -66,7 +68,7 @@ export function sanitizeDoc(raw: unknown): Doc {
     const f = obj(v);
     return {
       id: id(f['id'], seen), kind: oneOf(f['kind'], FURNITURE_KINDS, 'obstacle'), name: text(f['name']),
-      size: size(f['size']), x: num(f['x'], 0), y: num(f['y'], 0), rotated: f['rotated'] === true, sections: sections(f['sections'], seen),
+      size: size(f['size']), x: num(f['x'], 0), y: num(f['y'], 0), z: num(f['z'], 0), rotated: f['rotated'] === true, sections: sections(f['sections'], seen),
     };
   });
 
@@ -80,7 +82,7 @@ export function sanitizeDoc(raw: unknown): Doc {
     highest = Math.max(highest, number);
     return {
       id: id(i['id'], seen), number, kind: oneOf(i['kind'], ITEM_KINDS, 'box'), name: text(i['name']),
-      size: size(i['size']), color: oneOf(i['color'], COLORS, 'carton'),
+      size: size(i['size']), shape: oneOf(i['shape'], SHAPES, 'box'), color: oneOf(i['color'], COLORS, 'carton'),
       tags: list(i['tags']).map((t) => text(t).trim()).filter(Boolean),
       contents: list(i['contents'])
         .map((c) => ({ name: text(obj(c)['name']).trim(), qty: num(obj(c)['qty'], 1, 1, 9999), outSince: day(obj(c)['outSince']) }))
@@ -94,9 +96,16 @@ export function sanitizeDoc(raw: unknown): Doc {
     version: DOC_VERSION,
     room: {
       w: num(r['w'], 250, 50), d: num(r['d'], 200, 50), h: num(r['h'], 250, 50), measured: r['measured'] === true,
-      door: { wall: oneOf(door['wall'], WALLS, 'south'), offset: num(door['offset'], 0), width: num(door['width'], 80, 0) },
+      door: {
+        wall: oneOf(door['wall'], WALLS, 'south'), offset: num(door['offset'], 0), width: num(door['width'], 80, 0),
+        height: num(door['height'], 200, 50), hinge: oneOf(door['hinge'], ['left', 'right'], 'left'), opens: oneOf(door['opens'], ['in', 'out'], 'out'),
+      },
     },
     furniture,
+    fixtures: list(d['fixtures']).slice(0, 50).map((v) => {
+      const x = obj(v);
+      return { id: id(x['id'], seen), kind: oneOf(x['kind'], FIXTURE_KINDS, 'light'), x: num(x['x'], 0), y: num(x['y'], 0), z: num(x['z'], 0) };
+    }),
     items,
     seasons: list(d['seasons'])
       .map((s) => ({ tag: text(obj(s)['tag']).trim(), from: num(obj(s)['from'], 1, 1, 12), to: num(obj(s)['to'], 1, 1, 12) }))

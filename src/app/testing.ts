@@ -2,7 +2,7 @@ import { Doc, Furniture, Item, newDoc } from './core/doc';
 
 export function item(number: number, extra: Partial<Item> = {}): Item {
   return {
-    id: 'i' + number, number, kind: 'box', name: '', size: { w: 40, d: 30, h: 30 }, color: 'carton',
+    id: 'i' + number, number, kind: 'box', name: '', size: { w: 40, d: 30, h: 30 }, shape: 'box', color: 'carton',
     tags: [], contents: [], notes: '', photos: [], place: null, outSince: '', ...extra,
   };
 }
@@ -16,6 +16,6 @@ export const at = (x: number, y: number, seq: number, rotated = false, level = '
 
 /** Estantería de 90 × 40 con dos baldas de 45 (l1 abajo, l2 arriba). */
 export const shelf = (x = 0, y = 0): Furniture => ({
-  id: 'f', kind: 'shelf', name: 'Estantería', size: { w: 90, d: 40, h: 180 }, x, y, rotated: false,
+  id: 'f', kind: 'shelf', name: 'Estantería', size: { w: 90, d: 40, h: 180 }, x, y, z: 0, rotated: false,
   sections: [{ id: 's', w: 90, levels: [{ id: 'l1', h: 45 }, { id: 'l2', h: 45 }] }],
 });

@@ -11,9 +11,11 @@ flowchart LR
   S --> B[backup · zip]
 ```
 
-- **Documento** (`core/doc.ts`): medidas del trastero, muebles y bultos; se guarda entero. `core/validate.ts` sanea todo lo leído; `core/migrations.ts` lleva versiones anteriores a la actual (hoy, esquema 3).
+- **Documento** (`core/doc.ts`): medidas y puerta del trastero, muebles (con pilares y vigas), luces y enchufes, y bultos; se guarda entero. `core/validate.ts` sanea todo lo leído; `core/migrations.ts` lleva versiones anteriores a la actual (hoy, esquema 4).
 - **Store** (`core/store.ts`): cada cambio se aplica a una copia, se guarda y solo entonces se muestra; permite deshacer. Copia automática diaria y antes de migrar o restaurar (últimas 7).
-- **Geometría** (`core/geometry.ts`): cada bulto descansa sobre lo más alto que pisa de entre los muebles y los colocados antes que él.
+- **Geometría** (`core/geometry.ts`): cada bulto descansa sobre lo más alto que pisa de entre los muebles y los colocados antes que él. Lo que cuelga (vigas, techo bajo, `z` > 0) no apoya: solo limita la altura. Lo redondo ocupa su cuadrado envolvente.
+- **Elementos** (`core/room.ts`): muebles nuevos en hueco libre, puerta (hoja y barrido), luces y enchufes.
+- **Caminar** (`core/walk.ts`): posición, mirada y choques; sin WebGL, probado aparte.
 - **Fotos:** reducidas en el dispositivo y guardadas aparte del documento (IndexedDB); van en la copia ZIP. Al arrancar se borran las que no usa ni el documento ni ninguna copia automática.
 - **Huecos** (`core/fit.ts`): posiciones estables junto a paredes y cantos, sin tapar el paso de la puerta.
 - **QR** (`core/qr.ts`, con `qrcode-generator` y `jsqr`): llevan solo el identificador del bulto. La cámara se usa solo en la pantalla de escaneo y las imágenes no salen del dispositivo.

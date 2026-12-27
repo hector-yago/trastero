@@ -85,14 +85,14 @@ for (const scheme of ['light', 'dark']) {
   await page.getByRole('button', { name: 'Colocar en el plano' }).tap();
   await page.waitForSelector('svg.plan');
   const box = await page.locator('svg.plan').boundingBox();
-  await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.6);
+  await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.25);
   await page.waitForSelector('g.box');
   check(`[${scheme}] colocar tocando el destino`, (await page.locator('g.box').count()) === 1);
 
   await newBox('Libros', 'Mediana', 'Azul', ['Novelas']);
   await page.getByRole('button', { name: 'Colocar en el plano' }).tap();
   await page.waitForSelector('svg.plan');
-  await page.touchscreen.tap(box.x + box.width * 0.7, box.y + box.height * 0.6);
+  await page.touchscreen.tap(box.x + box.width * 0.7, box.y + box.height * 0.25);
   await page.waitForFunction(() => document.querySelectorAll('g.box').length === 2);
 
   // Arrastre táctil real (eventos de puntero vía CDP): los libros encima de los adornos.
@@ -142,6 +142,30 @@ for (const scheme of ['light', 'dark']) {
     check(`[${scheme}] ${name} con controles ≥ 44 px`, small.length === 0, JSON.stringify(small));
     await shot(name.toLowerCase() + '-pestana');
   }
+
+  // Puerta, viga, luz, enchufe y una caja redonda.
+  await tab('Plano');
+  const add = (name) => page.locator('button.chip', { hasText: name }).tap();
+  await add('Puerta');
+  await page.getByRole('button', { name: 'Abre hacia dentro' }).tap();
+  await page.getByRole('button', { name: 'Bisagras a la derecha' }).tap();
+  check(`[${scheme}] la puerta guarda hacia dónde abre`, (await page.locator('[aria-pressed=true]', { hasText: 'Abre hacia dentro' }).count()) === 1);
+  await shot('puerta');
+  for (const name of ['Estantería', 'Viga o techo bajo', 'Luz', 'Enchufe']) {
+    await add(name);
+    await page.waitForTimeout(150);
+  }
+  check(`[${scheme}] viga, luz y enchufe en el plano`, (await page.locator('g.beam').count()) === 1 && (await page.locator('g.fixture').count()) === 2);
+  await shot('elementos');
+  await newBox('Alfombra', 'Pequeña', 'Verde', []);
+  await page.getByRole('button', { name: 'Redonda' }).tap();
+  await page.getByRole('button', { name: 'Colocar en el plano' }).tap();
+  await page.waitForSelector('svg.plan');
+  const plan = await page.locator('svg.plan').boundingBox();
+  await page.touchscreen.tap(plan.x + plan.width * 0.5, plan.y + plan.height * 0.12);
+  await page.waitForFunction(() => [...document.querySelectorAll('g.box rect')].some((r) => Number(r.getAttribute('rx')) > 10));
+  check(`[${scheme}] caja redonda en el plano`, true);
+  await shot('redonda');
 
   // Baldas: meter los libros en la estantería, con una foto.
   await tab('Bultos');
@@ -217,7 +241,7 @@ for (const scheme of ['light', 'dark']) {
   await page.locator('canvas').scrollIntoViewIfNeeded();
   const area = await page.locator('canvas').boundingBox();
   let spot = null;
-  for (let fy = 0.75; fy > 0.3 && !spot; fy -= 0.07) {
+  for (let fy = 0.75; fy > 0.12 && !spot; fy -= 0.07) {
     for (let fx = 0.2; fx < 0.8 && !spot; fx += 0.07) {
       const point = { x: area.x + area.width * fx, y: area.y + area.height * fy };
       await page.touchscreen.tap(point.x, point.y);
@@ -246,6 +270,46 @@ for (const scheme of ['light', 'dark']) {
     await where();
     await shot('3d-editar');
   }
+
+  // Caminar por dentro: teclado, botones táctiles y mirar arrastrando.
+  await page.getByRole('button', { name: 'Caminar' }).tap();
+  await page.waitForTimeout(500);
+  const canvas = page.locator('canvas');
+  const pad = await page.locator('.pad').boundingBox();
+  const nav = await page.locator('nav').boundingBox();
+  check(`[${scheme}] botones de caminar a la vista`, pad.y > 0 && pad.y + pad.height <= nav.y);
+  const entered = await canvas.screenshot();
+  await shot('3d-caminar');
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('KeyW');
+  await page.waitForTimeout(200);
+  const walked = await canvas.screenshot();
+  check(`[${scheme}] avanzar con el teclado`, !entered.equals(walked));
+  {
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const turn = page.getByRole('button', { name: 'Girar a la derecha' });
+    const b = await turn.boundingBox();
+    await touch('touchStart', b.x + b.width / 2, b.y + b.height / 2);
+    await page.waitForTimeout(600);
+    await touch('touchEnd');
+    const turned = await canvas.screenshot();
+    check(`[${scheme}] girar con los botones táctiles`, !walked.equals(turned));
+    const c = await canvas.boundingBox();
+    await touch('touchStart', c.x + c.width * 0.3, c.y + c.height * 0.5);
+    for (let i = 1; i <= 10; i++) {
+      await touch('touchMove', c.x + c.width * 0.3 + i * 12, c.y + c.height * 0.5 - i * 4);
+      await page.waitForTimeout(30);
+    }
+    await touch('touchEnd');
+    await page.waitForTimeout(300);
+    check(`[${scheme}] mirar arrastrando`, !turned.equals(await canvas.screenshot()));
+  }
+  await shot('3d-caminar-girado');
+  await page.getByRole('button', { name: 'Ver', exact: true }).tap();
+  await page.waitForTimeout(300);
+  await shot('3d-final');
 
   // Sin conexión, con el service worker ya instalado.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));

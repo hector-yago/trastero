@@ -2,7 +2,20 @@ h1 { font-size: 1.05rem; }
 .plan { display: block; width: 100%; max-height: 62dvh; touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 12px; }
 .floor { fill: var(--surface); stroke: var(--fg); stroke-width: 4; }
 .gridline { fill: none; stroke: var(--border); stroke-width: 1; }
-.door { stroke: var(--accent); stroke-width: 8; }
+.door { cursor: grab; }
+.door .gap { stroke: var(--accent); stroke-width: 8; }
+.door .gap.on { stroke-width: 14; }
+.door .leaf { stroke: var(--accent); stroke-width: 3; }
+.door .arc { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
+.door .hit { stroke: transparent; stroke-width: 30; }
+.fixture .hit { fill: transparent; }
+.fixture .dot { fill: var(--surface); stroke: var(--fg); stroke-width: 2; }
+.fixture.light .dot { fill: var(--box-yellow); }
+.fixture.light text { fill: var(--ink-yellow); }
+.fixture text { fill: var(--fg); }
+.fixture.on .dot { stroke: var(--accent); stroke-width: 5; }
+.beam rect { fill-opacity: 0.45; stroke-dasharray: 10 5; }
+.over { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; pointer-events: none; }
 text { text-anchor: middle; dominant-baseline: central; font-weight: 700; pointer-events: none; }
 g { cursor: grab; }
 .furniture rect { fill: var(--surface-3); stroke: var(--muted); stroke-width: 2; }

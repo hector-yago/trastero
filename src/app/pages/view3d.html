@@ -6,8 +6,9 @@
 </label>
 
 <div class="seg" role="group" [attr.aria-label]="t('tresd.modo')">
-  <button type="button" [attr.aria-pressed]="!editing()" (click)="setEditing(false)">{{ t('tresd.ver') }}</button>
-  <button type="button" [attr.aria-pressed]="editing()" (click)="setEditing(true)">{{ t('tresd.editar') }}</button>
+  <button type="button" [attr.aria-pressed]="mode() === 'view'" (click)="setMode('view')">{{ t('tresd.ver') }}</button>
+  <button type="button" [attr.aria-pressed]="mode() === 'edit'" (click)="setMode('edit')">{{ t('tresd.editar') }}</button>
+  <button type="button" [attr.aria-pressed]="mode() === 'walk'" (click)="setMode('walk')">{{ t('tresd.caminar') }}</button>
 </div>
 
 @if (failed()) { <p class="warn" role="alert">{{ t('tresd.sinSoporte') }}</p> }
@@ -17,15 +18,33 @@
     <button type="button" class="btn" (click)="store.placing.set(null)">{{ t('plano.cancelar') }}</button>
   </div>
 }
-<canvas
-  #canvas
-  [attr.aria-label]="t('tresd.etiqueta')"
-  (pointerdown)="down($event)"
-  (pointermove)="move($event)"
-  (pointerup)="up($event)"
-  (pointercancel)="cancel()"
-></canvas>
-<p class="muted">{{ editing() ? t('tresd.ayudaEditar') : t('tresd.ayuda') }}</p>
+<div class="stage" #stage>
+  <canvas
+    #canvas
+    [attr.aria-label]="t('tresd.etiqueta')"
+    (pointerdown)="down($event)"
+    (pointermove)="move($event)"
+    (pointerup)="up($event)"
+    (pointercancel)="cancel()"
+  ></canvas>
+  @if (mode() === 'walk') {
+    <div class="pad">
+      @for (b of pad; track b.move) {
+        <button
+          type="button"
+          class="btn"
+          [attr.aria-label]="t(b.label)"
+          (pointerdown)="press(b.move)"
+          (pointerup)="lift(b.move)"
+          (pointerleave)="lift(b.move)"
+          (pointercancel)="lift(b.move)"
+          (contextmenu)="$event.preventDefault()"
+        >{{ b.icon }}</button>
+      }
+    </div>
+  }
+</div>
+<p class="muted">{{ mode() === 'walk' ? t('tresd.ayudaCaminar') : editing() ? t('tresd.ayudaEditar') : t('tresd.ayuda') }}</p>
 
 @if (picked(); as p) {
   <section class="card">

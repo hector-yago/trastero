@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Item, WALLS, Wall, findLevel } from '../core/doc';
+import { FIXTURE_KINDS, FURNITURE_KINDS, Fixture, FixtureKind, FurnitureKind, Item, Room, WALLS, Wall, findLevel } from '../core/doc';
 import { Drag, Point, toSvg } from '../core/drag';
-import { Rect, Solid, blockers, furnitureSolid, issues, overlaps, snap } from '../core/geometry';
+import { Rect, Solid, blockers, furnitureSolid, overlaps, problems, snap } from '../core/geometry';
 import { moveItem, rotate, snapAt } from '../core/placement';
+import { addFixture, addFurniture, doorArc, doorBlockers, doorShape, moveDoor, moveFixture } from '../core/room';
 import { Store } from '../core/store';
 import { t } from '../core/t';
 import { Elevation } from '../shared/elevation';
@@ -24,6 +25,8 @@ export class PlanPage {
   private readonly svg = viewChild<ElementRef<SVGSVGElement>>('plan');
   private readonly drag = new Drag();
   protected readonly walls = WALLS;
+  protected readonly furnitureKinds = FURNITURE_KINDS;
+  protected readonly fixtureKinds = FIXTURE_KINDS;
   /** Vista elegida: planta (null) o el alzado de una pared. */
   protected readonly wall = signal<Wall | null>(null);
 
@@ -31,10 +34,14 @@ export class PlanPage {
   protected readonly room = computed(() => this.doc().room);
   /** El trastero y, si algo ha quedado fuera al cambiar medidas, también eso: nada desaparece de la vista. */
   protected readonly viewBox = computed(() => {
-    const all: Rect[] = [{ x: 0, y: 0, ...this.room() }, ...this.doc().furniture.map(furnitureSolid), ...this.store.solids().values()];
-    const right = Math.max(...all.map((r) => r.x + r.w));
-    const bottom = Math.max(...all.map((r) => r.y + r.d));
-    return `-8 -8 ${right + 16} ${bottom + 16}`;
+    const room = this.room();
+    // La puerta que abre hacia fuera barre por fuera del trastero.
+    const all: Rect[] = [{ x: 0, y: 0, ...room }, doorShape(room).swing, ...this.doc().furniture.map(furnitureSolid), ...this.store.solids().values()];
+    const left = Math.min(...all.map((r) => r.x)) - 10;
+    const top = Math.min(...all.map((r) => r.y)) - 10;
+    const right = Math.max(...all.map((r) => r.x + r.w)) + 10;
+    const bottom = Math.max(...all.map((r) => r.y + r.d)) + 10;
+    return `${left} ${top} ${right - left} ${bottom - top}`;
   });
   protected readonly searching = computed(() => this.store.query().trim() !== '');
 
@@ -54,8 +61,8 @@ export class PlanPage {
     return doc.furniture.map((f) => {
       const solid = furnitureSolid(f);
       const count = doc.items.filter((i) => !i.outSince && i.place?.level && findLevel(doc, i.place.level)?.furniture.id === f.id).length;
-      const outside = issues(solid, this.room()).includes('outside');
-      return { ...solid, ...(drag?.id === f.id ? { x: drag.rect.x, y: drag.rect.y } : {}), f, outside, count, found: found.has(f.id) };
+      const bad = problems(doc, solid).length > 0;
+      return { ...solid, ...(drag?.id === f.id ? { x: drag.rect.x, y: drag.rect.y } : {}), f, bad, count, found: found.has(f.id) };
     });
   });
 
@@ -72,7 +79,7 @@ export class PlanPage {
       .map((item) => {
         const solid: Solid = solids.get(item.id)!;
         const moving = drag?.id === item.id;
-        return { ...solid, ...(moving ? { x: drag.rect.x, y: drag.rect.y } : {}), item, issues: issues(solid, this.room()) };
+        return { ...solid, ...(moving ? { x: drag.rect.x, y: drag.rect.y } : {}), item, issues: problems(this.doc(), solid) };
       })
       .sort((a, b) => Number(drag?.id === a.id) - Number(drag?.id === b.id) || Number(found.has(a.id)) - Number(found.has(b.id)) || a.z - b.z || a.item.place!.seq - b.item.place!.seq);
   });
@@ -112,16 +119,23 @@ export class PlanPage {
     return Math.max(8, Math.min(22, Math.min(s.w, s.d) * 0.45));
   }
 
-  /** Puerta dibujada sobre su pared. */
+  /** Puerta dibujada sobre su pared, con la hoja y su recorrido. */
   protected readonly door = computed(() => {
-    const { door, w, d } = this.room();
-    const horizontal = door.wall === 'north' || door.wall === 'south';
-    const length = horizontal ? w : d;
-    const from = Math.min(door.offset, length);
-    const to = Math.min(door.offset + door.width, length);
-    const fixed = door.wall === 'north' || door.wall === 'west' ? 0 : horizontal ? d : w;
-    return horizontal ? { x1: from, x2: to, y1: fixed, y2: fixed } : { x1: fixed, x2: fixed, y1: from, y2: to };
+    const drag = this.drag.current();
+    const doc = { ...this.doc(), room: structuredClone(this.room()) };
+    if (drag?.id === 'door' && drag.moved) moveDoor(doc, drag.rect.x, drag.rect.y);
+    const shape = doorShape(doc.room);
+    return { ...shape, arc: doorArc(shape) };
   });
+
+  protected readonly fixtures = computed(() => {
+    const drag = this.drag.current();
+    const doc = { ...this.doc(), fixtures: structuredClone(this.doc().fixtures) };
+    if (drag?.moved) moveFixture(doc, drag.id, drag.rect.x, drag.rect.y);
+    return doc.fixtures;
+  });
+  protected readonly selectedFixture = computed(() => this.doc().fixtures.find((f) => f.id === this.store.selected()) ?? null);
+  protected readonly blockingDoor = computed(() => doorBlockers(this.doc(), this.store.solids()).length > 0);
 
   /** Coordenadas de pantalla → centímetros del plano. */
   protected toPlan(clientX: number, clientY: number): Point {
@@ -136,18 +150,20 @@ export class PlanPage {
       return;
     }
     const id = (event.target as Element).closest('[data-id]')?.getAttribute('data-id');
-    const shape = [...this.shapes(), ...this.furniture()].find((s) => s.id === id);
-    if (!shape) {
+    const rect = this.grabRect(id);
+    if (!rect) {
       this.store.selected.set(null);
       return;
     }
     this.svg()!.nativeElement.setPointerCapture?.(event.pointerId);
-    this.drag.start(shape.id, { x: shape.x, y: shape.y, w: shape.w, d: shape.d }, point, event);
+    this.drag.start(id!, rect, point, event);
   }
 
   protected move(event: PointerEvent): void {
     const id = this.drag.current()?.id;
-    this.drag.move(event, () => this.toPlan(event.clientX, event.clientY), (rect) => snap(rect, this.room(), this.others(id!)));
+    // La puerta y los puntos se ajustan al soltarlos en su sitio (pared o rejilla).
+    const free = id === 'door' || this.doc().fixtures.some((f) => f.id === id);
+    this.drag.move(event, () => this.toPlan(event.clientX, event.clientY), (rect) => (free ? rect : snap(rect, this.room(), this.others(id!))));
   }
 
   protected async up(): Promise<void> {
@@ -184,6 +200,53 @@ export class PlanPage {
     }, t('plano.quitado'));
   }
 
+  private grabRect(id: string | null | undefined): Rect | null {
+    if (id === 'door') {
+      const { hinge, free } = this.door();
+      return { x: (hinge.x + free.x) / 2, y: (hinge.y + free.y) / 2, w: 0, d: 0 };
+    }
+    const fixture = this.doc().fixtures.find((f) => f.id === id);
+    if (fixture) return { x: fixture.x, y: fixture.y, w: 0, d: 0 };
+    const shape = [...this.shapes(), ...this.furniture()].find((s) => s.id === id);
+    return shape ? { x: shape.x, y: shape.y, w: shape.w, d: shape.d } : null;
+  }
+
+  protected async add(kind: FurnitureKind): Promise<void> {
+    let id = '';
+    await this.store.change((doc) => (id = addFurniture(doc, kind, t('muebles.' + kind))), t('plano.anadido'));
+    this.store.selected.set(id);
+  }
+
+  protected async addPoint(kind: FixtureKind): Promise<void> {
+    let id = '';
+    await this.store.change((doc) => (id = addFixture(doc, kind)), t('plano.anadido'));
+    this.store.selected.set(id);
+  }
+
+  protected setDoor(change: Partial<Room['door']>): void {
+    void this.store.change((doc) => Object.assign(doc.room.door, change), t('puerta.guardada'));
+  }
+
+  protected setDoorNumber(field: 'offset' | 'width' | 'height', value: string): void {
+    const n = Math.round(Number(value));
+    const min = field === 'offset' ? 0 : 40;
+    if (value !== '' && Number.isFinite(n)) this.setDoor({ [field]: Math.min(Math.max(n, min), 2000) });
+  }
+
+  protected setHeight(fixture: Fixture, value: string): void {
+    const z = Math.round(Number(value));
+    if (value === '' || !Number.isFinite(z)) return;
+    void this.store.change((doc) => {
+      const target = doc.fixtures.find((f) => f.id === fixture.id);
+      if (target) target.z = Math.min(Math.max(z, 0), doc.room.h);
+    }, t('plano.movido'));
+  }
+
+  protected removeFixture(id: string): void {
+    this.store.selected.set(null);
+    void this.store.change((doc) => (doc.fixtures = doc.fixtures.filter((f) => f.id !== id)), t('plano.eliminado'));
+  }
+
   private async place(item: Item, center: Point): Promise<void> {
     const at = snapAt(this.doc(), item.id, '', center.x, center.y);
     this.store.placing.set(null);
@@ -193,6 +256,8 @@ export class PlanPage {
 
   private moveTo(id: string, x: number, y: number): Promise<boolean> {
     return this.store.change((doc) => {
+      if (id === 'door') return moveDoor(doc, x, y);
+      if (doc.fixtures.some((f) => f.id === id)) return moveFixture(doc, id, x, y);
       const furniture = doc.furniture.find((f) => f.id === id);
       if (furniture) Object.assign(furniture, { x, y });
       else moveItem(doc, id, '', x, y);

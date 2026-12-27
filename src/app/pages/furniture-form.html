@@ -8,7 +8,12 @@
       <label class="field">{{ t('ficha.alto') }}<input type="number" inputmode="numeric" formControlName="h" /></label>
     </div>
 
-    @if (f.kind !== 'obstacle') {
+    @if (f.kind === 'beam') {
+      <label class="field">{{ t('mueble.alturaSuelo') }}<input type="number" inputmode="numeric" formControlName="z" /></label>
+      <p class="muted">{{ t('mueble.vigaNota') }}</p>
+    }
+
+    @if (hasSections(f.kind)) {
       <h2>{{ t('mueble.columnas') }}</h2>
       <p class="muted">{{ t('mueble.columnasNota') }}</p>
       @for (s of sections(); track s.id; let n = $index) {

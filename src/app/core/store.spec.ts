@@ -17,8 +17,8 @@ describe('Store', () => {
     await store.load();
   });
 
-  it('crea el documento inicial con estantería y armario', () => {
-    expect(store.doc()!.furniture.map((f) => f.kind)).toEqual(['shelf', 'wardrobe']);
+  it('crea el documento inicial vacío', () => {
+    expect(store.doc()).toMatchObject({ furniture: [], fixtures: [], items: [] });
     expect(storage.saved).toEqual(store.doc());
   });
 

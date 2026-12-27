@@ -61,14 +61,20 @@
   </defs>
   <rect class="floor" x="0" y="0" [attr.width]="room().w" [attr.height]="room().d" />
   <rect fill="url(#grid)" x="0" y="0" [attr.width]="room().w" [attr.height]="room().d" />
-  <line class="door" [attr.x1]="door().x1" [attr.y1]="door().y1" [attr.x2]="door().x2" [attr.y2]="door().y2" />
+  <g class="door" data-id="door" role="button" tabindex="0" [attr.aria-label]="t('puerta.titulo')" (keydown.enter)="select('door')">
+    <path class="arc" [attr.d]="door().arc" />
+    <line class="leaf" [attr.x1]="door().hinge.x" [attr.y1]="door().hinge.y" [attr.x2]="door().leaf.x" [attr.y2]="door().leaf.y" />
+    <line class="gap" [class.on]="store.selected() === 'door'" [attr.x1]="door().hinge.x" [attr.y1]="door().hinge.y" [attr.x2]="door().free.x" [attr.y2]="door().free.y" />
+    <line class="hit" [attr.x1]="door().hinge.x" [attr.y1]="door().hinge.y" [attr.x2]="door().free.x" [attr.y2]="door().free.y" />
+  </g>
 
   @for (s of furniture(); track s.id) {
     <g
       class="furniture"
       [class.obstacle]="s.f.kind === 'obstacle'"
+      [class.beam]="s.z > 0"
       [class.dim]="searching() && !s.found"
-      [class.bad]="s.outside"
+      [class.bad]="s.bad"
       [attr.data-id]="s.id"
       role="button"
       tabindex="0"
@@ -91,8 +97,23 @@
       [attr.aria-label]="label(s.item)"
       (keydown.enter)="select(s.id)"
     >
-      <rect [attr.x]="s.x" [attr.y]="s.y" [attr.width]="s.w" [attr.height]="s.d" rx="3" [style.fill]="'var(--box-' + s.item.color + ')'" />
+      <rect [attr.x]="s.x" [attr.y]="s.y" [attr.width]="s.w" [attr.height]="s.d" [attr.rx]="s.item.shape === 'round' ? s.w / 2 : 3" [style.fill]="'var(--box-' + s.item.color + ')'" />
       <text [attr.x]="s.x + s.w / 2" [attr.y]="s.y + s.d / 2" [attr.font-size]="fontSize(s)" [style.fill]="'var(--ink-' + s.item.color + ')'">{{ s.item.number }}</text>
+    </g>
+  }
+
+  @for (s of furniture(); track s.id) {
+    @if (s.z > 0) { <rect class="over" [attr.x]="s.x" [attr.y]="s.y" [attr.width]="s.w" [attr.height]="s.d" /> }
+  }
+  @for (p of fixtures(); track p.id) {
+    <g class="fixture" [class.light]="p.kind === 'light'" [class.on]="store.selected() === p.id" [attr.data-id]="p.id" role="button" tabindex="0" [attr.aria-label]="t('puntos.' + p.kind)" (keydown.enter)="select(p.id)">
+      <circle class="hit" [attr.cx]="p.x" [attr.cy]="p.y" r="16" />
+      @if (p.kind === 'light') {
+        <circle class="dot" [attr.cx]="p.x" [attr.cy]="p.y" r="9" />
+      } @else {
+        <rect class="dot" [attr.x]="p.x - 8" [attr.y]="p.y - 8" width="16" height="16" rx="4" />
+      }
+      <text [attr.x]="p.x" [attr.y]="p.y" font-size="10">{{ p.kind === 'light' ? '☀' : '⏻' }}</text>
     </g>
   }
 
@@ -126,7 +147,7 @@
 @if (selectedFurniture(); as f) {
   <section class="card" data-testid="selected">
     <h2>{{ f.name }}</h2>
-    <p class="muted">{{ f.size.w }} × {{ f.size.d }} × {{ f.size.h }} cm</p>
+    <p class="muted">{{ f.size.w }} × {{ f.size.d }} × {{ f.size.h }} cm@if (f.z) { · {{ t('plano.altura', { z: f.z }) }} }</p>
     <div class="row">
       <button type="button" class="btn" (click)="rotate(f.id)"><app-ic name="refresh" />{{ t('plano.girar') }}</button>
       @if (f.sections.length) { <a class="btn pri" [routerLink]="['/mueble', f.id]">{{ t('plano.abrir') }}</a> }
@@ -134,6 +155,51 @@
     </div>
   </section>
 }
+
+@if (selectedFixture(); as p) {
+  <section class="card" data-testid="selected">
+    <h2>{{ t('puntos.' + p.kind) }}</h2>
+    <label class="field">{{ t('puntos.altura') }}<input type="number" inputmode="numeric" min="0" [value]="p.z" (change)="setHeight(p, $any($event.target).value)" /></label>
+    <p class="muted">{{ t('puntos.nota') }}</p>
+    <button type="button" class="btn danger" (click)="removeFixture(p.id)">{{ t('puntos.quitar') }}</button>
+  </section>
+}
+@if (store.selected() === 'door') {
+  <section class="card" data-testid="selected">
+    <h2>{{ t('puerta.titulo') }}</h2>
+    <label class="field">{{ t('puerta.pared') }}
+      <select (change)="setDoor({ wall: $any($event.target).value })">
+        @for (w of walls; track w) { <option [value]="w" [selected]="room().door.wall === w">{{ t('paredes.' + w) }}</option> }
+      </select>
+    </label>
+    <div class="cols">
+      <label class="field">{{ t('puerta.distancia') }}<input type="number" inputmode="numeric" [value]="room().door.offset" (change)="setDoorNumber('offset', $any($event.target).value)" /></label>
+      <label class="field">{{ t('puerta.ancho') }}<input type="number" inputmode="numeric" [value]="room().door.width" (change)="setDoorNumber('width', $any($event.target).value)" /></label>
+      <label class="field">{{ t('puerta.alto') }}<input type="number" inputmode="numeric" [value]="room().door.height" (change)="setDoorNumber('height', $any($event.target).value)" /></label>
+    </div>
+    <div class="seg" role="group" [attr.aria-label]="t('puerta.abre')">
+      <button type="button" [attr.aria-pressed]="room().door.opens === 'in'" (click)="setDoor({ opens: 'in' })">{{ t('puerta.dentro') }}</button>
+      <button type="button" [attr.aria-pressed]="room().door.opens === 'out'" (click)="setDoor({ opens: 'out' })">{{ t('puerta.fuera') }}</button>
+    </div>
+    <div class="seg" role="group" [attr.aria-label]="t('puerta.bisagras')">
+      <button type="button" [attr.aria-pressed]="room().door.hinge === 'left'" (click)="setDoor({ hinge: 'left' })">{{ t('puerta.izquierda') }}</button>
+      <button type="button" [attr.aria-pressed]="room().door.hinge === 'right'" (click)="setDoor({ hinge: 'right' })">{{ t('puerta.derecha') }}</button>
+    </div>
+    <p class="muted">{{ t('puerta.nota') }}</p>
+  </section>
+}
+
+@if (blockingDoor()) { <p class="warn" role="status">{{ t('puerta.tapada') }}</p> }
+
+<section class="card">
+  <h2>{{ t('plano.anadir') }}</h2>
+  <div class="chips">
+    <a class="chip" routerLink="/bulto/nuevo">{{ t('plano.bulto') }}</a>
+    @for (k of furnitureKinds; track k) { <button type="button" class="chip" (click)="add(k)">{{ t('muebles.' + k) }}</button> }
+    @for (k of fixtureKinds; track k) { <button type="button" class="chip" (click)="addPoint(k)">{{ t('puntos.' + k) }}</button> }
+    <button type="button" class="chip" (click)="select('door')">{{ t('puerta.titulo') }}</button>
+  </div>
+</section>
 
 @if (unplaced().length) {
   <h2>{{ t('plano.sinColocar') }}</h2>
