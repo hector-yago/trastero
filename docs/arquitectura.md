@@ -11,7 +11,8 @@ flowchart LR
   S --> B[backup · zip]
 ```
 
-- **Documento** (`core/doc.ts`): medidas del trastero, muebles y bultos; se guarda entero. `core/validate.ts` sanea todo lo leído; `core/migrations.ts` lleva versiones anteriores a la actual (hoy, esquema 1).
+- **Documento** (`core/doc.ts`): medidas del trastero, muebles y bultos; se guarda entero. `core/validate.ts` sanea todo lo leído; `core/migrations.ts` lleva versiones anteriores a la actual (hoy, esquema 2).
 - **Store** (`core/store.ts`): cada cambio se aplica a una copia, se guarda y solo entonces se muestra; permite deshacer. Copia automática diaria y antes de migrar o restaurar (últimas 7).
 - **Geometría** (`core/geometry.ts`): cada bulto descansa sobre lo más alto que pisa de entre los muebles y los colocados antes que él.
+- **Fotos:** reducidas en el dispositivo y guardadas aparte del documento (IndexedDB); van en la copia ZIP. Al arrancar se borran las que no usa ni el documento ni ninguna copia automática.
 - **Seguridad:** sin red de datos; CSP en `src/index.html`; las copias importadas se tratan como datos no fiables (ZIP estricto y saneado).

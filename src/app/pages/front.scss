@@ -1,0 +1,11 @@
+.front { display: block; width: 100%; max-height: 62dvh; touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 12px; }
+.shelf { fill: var(--surface); stroke: var(--muted); stroke-width: 3; }
+.shelf.target { fill: var(--surface-3); }
+text { text-anchor: middle; dominant-baseline: central; font-weight: 700; pointer-events: none; }
+g { cursor: grab; }
+.box rect { stroke: var(--fg); stroke-width: 1; }
+.bad rect { stroke: var(--danger); stroke-width: 3; stroke-dasharray: 6 3; }
+.dim { opacity: 0.25; }
+.outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 2; pointer-events: none; }
+.outline.found { stroke-width: 4; stroke-dasharray: none; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { stroke-width: 7; } }

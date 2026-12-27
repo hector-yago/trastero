@@ -1,29 +1,31 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Doc, Furniture, Item, nextSeq } from '../core/doc';
-import { Rect, Solid, blockers, footprint, furnitureSolid, issues, overlaps, snap } from '../core/geometry';
+import { Item, WALLS, Wall, findLevel } from '../core/doc';
+import { Drag, Point, toSvg } from '../core/drag';
+import { Rect, Solid, blockers, furnitureSolid, issues, overlaps, snap } from '../core/geometry';
+import { moveItem, rotate, snapAt } from '../core/placement';
 import { Store } from '../core/store';
 import { t } from '../core/t';
+import { Elevation } from '../shared/elevation';
 import { Ic } from '../shared/ic';
 
-/** Píxeles que hay que mover el dedo para que un toque se considere arrastre. */
-const DRAG_THRESHOLD = 6;
-
-interface Drag { id: string; rect: Rect; startX: number; startY: number; fromX: number; fromY: number; moved: boolean }
 interface Shape extends Solid { item: Item; issues: string[] }
 
 @Component({
   selector: 'app-plan',
-  imports: [RouterLink, Ic],
+  imports: [RouterLink, Ic, Elevation],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './plan.html',
   styleUrl: './plan.scss',
 })
-export class PlanPage implements OnDestroy {
+export class PlanPage {
   protected readonly t = t;
   protected readonly store = inject(Store);
   private readonly svg = viewChild<ElementRef<SVGSVGElement>>('plan');
-  private readonly drag = signal<Drag | null>(null);
+  private readonly drag = new Drag();
+  protected readonly walls = WALLS;
+  /** Vista elegida: planta (null) o el alzado de una pared. */
+  protected readonly wall = signal<Wall | null>(null);
 
   protected readonly doc = computed(() => this.store.doc()!);
   protected readonly room = computed(() => this.doc().room);
@@ -36,25 +38,37 @@ export class PlanPage implements OnDestroy {
   });
   protected readonly searching = computed(() => this.store.query().trim() !== '');
 
+  private readonly floor = computed<Solid[]>(() => [...this.store.solids().values()].filter((s) => s.space === ''));
+
+  /** Muebles que guardan algo de lo buscado. */
+  private readonly foundIn = computed(() => {
+    const doc = this.doc();
+    const found = this.store.found();
+    return new Set(doc.items.filter((i) => found.has(i.id) && i.place?.level).map((i) => findLevel(doc, i.place!.level)!.furniture.id));
+  });
+
   protected readonly furniture = computed(() => {
-    const drag = this.drag();
-    return this.doc().furniture.map((f) => {
+    const drag = this.drag.current();
+    const doc = this.doc();
+    const found = this.foundIn();
+    return doc.furniture.map((f) => {
       const solid = furnitureSolid(f);
+      const count = doc.items.filter((i) => i.place?.level && findLevel(doc, i.place.level)?.furniture.id === f.id).length;
       const outside = issues(solid, this.room()).includes('outside');
-      return { ...solid, ...(drag?.id === f.id ? { x: drag.rect.x, y: drag.rect.y } : {}), f, outside };
+      return { ...solid, ...(drag?.id === f.id ? { x: drag.rect.x, y: drag.rect.y } : {}), f, outside, count, found: found.has(f.id) };
     });
   });
 
   /**
-   * Bultos colocados, de abajo arriba. Al final se pintan los encontrados (para que no los tape otro)
+   * Bultos en el suelo, de abajo arriba. Al final se pintan los encontrados (para que no los tape otro)
    * y el arrastrado, en su posición provisional.
    */
   protected readonly shapes = computed<Shape[]>(() => {
-    const drag = this.drag();
+    const drag = this.drag.current();
     const solids = this.store.solids();
     const found = this.store.found();
     return this.doc().items
-      .filter((i) => solids.has(i.id))
+      .filter((i) => solids.get(i.id)?.space === '')
       .map((item) => {
         const solid: Solid = solids.get(item.id)!;
         const moving = drag?.id === item.id;
@@ -67,9 +81,8 @@ export class PlanPage implements OnDestroy {
   protected readonly outlines = computed(() => {
     const selected = this.store.selected();
     const found = this.store.found();
-    return [...this.furniture(), ...this.shapes()]
-      .filter((s) => s.id === selected || found.has(s.id))
-      .map((s) => ({ ...s, found: found.has(s.id) }));
+    return [...this.furniture().map((s) => ({ ...s, found: s.found })), ...this.shapes().map((s) => ({ ...s, found: found.has(s.id) }))]
+      .filter((s) => s.id === selected || s.found);
   });
 
   protected readonly unplaced = computed(() => this.doc().items.filter((i) => !i.place).sort((a, b) => a.number - b.number));
@@ -91,10 +104,6 @@ export class PlanPage implements OnDestroy {
     return this.shapes().filter((s) => ids.has(s.id)).map((s) => '#' + s.item.number).join(', ');
   });
 
-  ngOnDestroy(): void {
-    this.store.placing.set(null);
-  }
-
   protected label(item: Item): string {
     return [`#${item.number}`, item.name, t('colores.' + item.color)].filter(Boolean).join(', ');
   }
@@ -115,10 +124,8 @@ export class PlanPage implements OnDestroy {
   });
 
   /** Coordenadas de pantalla → centímetros del plano. */
-  protected toPlan(clientX: number, clientY: number): { x: number; y: number } {
-    const matrix = this.svg()!.nativeElement.getScreenCTM()!.inverse();
-    const p = new DOMPoint(clientX, clientY).matrixTransform(matrix);
-    return { x: p.x, y: p.y };
+  protected toPlan(clientX: number, clientY: number): Point {
+    return toSvg(this.svg()!.nativeElement, clientX, clientY);
   }
 
   protected down(event: PointerEvent): void {
@@ -135,32 +142,24 @@ export class PlanPage implements OnDestroy {
       return;
     }
     this.svg()!.nativeElement.setPointerCapture?.(event.pointerId);
-    this.drag.set({
-      id: shape.id, rect: { x: shape.x, y: shape.y, w: shape.w, d: shape.d },
-      startX: event.clientX, startY: event.clientY, fromX: point.x, fromY: point.y, moved: false,
-    });
+    this.drag.start(shape.id, { x: shape.x, y: shape.y, w: shape.w, d: shape.d }, point, event);
   }
 
   protected move(event: PointerEvent): void {
-    const drag = this.drag();
-    if (!drag) return;
-    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_THRESHOLD) return;
-    const point = this.toPlan(event.clientX, event.clientY);
-    const origin = this.originOf(drag.id);
-    const rect = { ...drag.rect, x: origin.x + point.x - drag.fromX, y: origin.y + point.y - drag.fromY };
-    this.drag.set({ ...drag, rect: { ...rect, ...snap(rect, this.room(), this.others(drag.id)) }, moved: true });
+    const id = this.drag.current()?.id;
+    this.drag.move(event, () => this.toPlan(event.clientX, event.clientY), (rect) => snap(rect, this.room(), this.others(id!)));
   }
 
   protected async up(): Promise<void> {
-    const drag = this.drag();
+    const drag = this.drag.current();
     if (!drag) return;
     this.store.selected.set(drag.id);
     if (drag.moved) await this.moveTo(drag.id, drag.rect.x, drag.rect.y);
-    this.drag.set(null);
+    this.drag.current.set(null);
   }
 
   protected cancelDrag(): void {
-    this.drag.set(null);
+    this.drag.current.set(null);
   }
 
   protected select(id: string): void {
@@ -174,15 +173,7 @@ export class PlanPage implements OnDestroy {
   }
 
   protected rotate(id: string): void {
-    void this.store.change((doc) => {
-      const target = doc.items.find((i) => i.id === id)?.place ?? doc.furniture.find((f) => f.id === id);
-      const size = doc.items.find((i) => i.id === id)?.size ?? doc.furniture.find((f) => f.id === id)?.size;
-      if (!target || !size) return;
-      target.rotated = !target.rotated;
-      const { w, d } = footprint(size, target.rotated);
-      target.x = Math.max(0, Math.min(target.x, doc.room.w - w));
-      target.y = Math.max(0, Math.min(target.y, doc.room.d - d));
-    }, t('plano.girado'));
+    void this.store.change((doc) => rotate(doc, id), t('plano.girado'));
   }
 
   protected unplace(id: string): void {
@@ -193,33 +184,22 @@ export class PlanPage implements OnDestroy {
     }, t('plano.quitado'));
   }
 
-  private async place(item: Item, center: { x: number; y: number }): Promise<void> {
-    const rotated = item.place?.rotated ?? false;
-    const size = footprint(item.size, rotated);
-    const rect = { x: center.x - size.w / 2, y: center.y - size.d / 2, ...size };
-    const at = snap(rect, this.room(), this.others(item.id));
+  private async place(item: Item, center: Point): Promise<void> {
+    const at = snapAt(this.doc(), item.id, '', center.x, center.y);
     this.store.placing.set(null);
     this.store.selected.set(item.id);
     await this.moveTo(item.id, at.x, at.y);
   }
 
   private moveTo(id: string, x: number, y: number): Promise<boolean> {
-    return this.store.change((doc: Doc) => {
-      const item = doc.items.find((i) => i.id === id);
-      if (item) {
-        item.place = { x, y, rotated: item.place?.rotated ?? false, seq: nextSeq(doc) };
-        return;
-      }
-      const furniture = doc.furniture.find((f: Furniture) => f.id === id);
+    return this.store.change((doc) => {
+      const furniture = doc.furniture.find((f) => f.id === id);
       if (furniture) Object.assign(furniture, { x, y });
+      else moveItem(doc, id, '', x, y);
     }, t('plano.movido'));
   }
 
-  private originOf(id: string): { x: number; y: number } {
-    return this.doc().items.find((i) => i.id === id)?.place ?? this.doc().furniture.find((f) => f.id === id)!;
-  }
-
   private others(id: string): Rect[] {
-    return [...this.doc().furniture.map(furnitureSolid), ...this.store.solids().values()].filter((s) => s.id !== id);
+    return [...this.doc().furniture.map(furnitureSolid), ...this.floor()].filter((s) => s.id !== id);
   }
 }

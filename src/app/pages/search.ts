@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Item } from '../core/doc';
+import { Item, findLevel } from '../core/doc';
 import { blockers } from '../core/geometry';
 import { search } from '../core/search';
 import { Store } from '../core/store';
+import { whereIs } from '../core/where';
 import { t } from '../core/t';
 
 @Component({
@@ -42,11 +43,10 @@ export class SearchPage {
     const doc = this.store.doc()!;
     const solids = this.store.solids();
     return search(doc.items, this.store.query()).map((item) => {
-      const z = solids.get(item.id)?.z;
       const ids = new Set(blockers(solids, item.id));
       return {
         item,
-        where: z === undefined ? t('buscar.sinColocar') : z ? t('buscar.colocado', { z }) : t('buscar.enSuelo'),
+        where: whereIs(doc, item, solids),
         above: doc.items.filter((i) => ids.has(i.id)).map((i) => '#' + i.number).join(', '),
       };
     });
@@ -55,6 +55,7 @@ export class SearchPage {
   protected show(item: Item): void {
     this.store.placing.set(null);
     this.store.selected.set(item.id);
-    void this.router.navigate(['/plano']);
+    const ref = item.place?.level ? findLevel(this.store.doc()!, item.place.level) : null;
+    void this.router.navigate(ref ? ['/mueble', ref.furniture.id] : ['/plano']);
   }
 }

@@ -1,0 +1,99 @@
+<p class="row">
+  <a class="btn" routerLink="/plano">{{ t('frente.volver') }}</a>
+  @if (furniture()) { <a class="btn" [routerLink]="['/mueble', id(), 'editar']">{{ t('frente.editar') }}</a> }
+</p>
+
+@if (furniture(); as f) {
+  <h1>{{ f.name }}</h1>
+  <p class="muted">{{ f.sections.length ? t('frente.nota') : t('frente.sinBaldas') }}</p>
+
+  @if (searching()) {
+    <p class="row" role="status">
+      <span>{{ t('plano.resultados', { count: store.found().size }) }}</span>
+      <button type="button" class="btn" (click)="store.query.set('')">{{ t('plano.quitarBusqueda') }}</button>
+    </p>
+  }
+  @if (placingItem(); as p) {
+    <div class="banner" role="status">
+      <span>{{ t('frente.tocaDestino', { number: p.number }) }}</span>
+      <button type="button" class="btn" (click)="store.placing.set(null)">{{ t('plano.cancelar') }}</button>
+    </div>
+  }
+
+  <svg
+    #front
+    class="front"
+    [attr.viewBox]="'-8 -8 ' + (width() + 16) + ' ' + (height() + 16)"
+    [attr.aria-label]="t('frente.etiqueta', { name: f.name })"
+    (pointerdown)="down($event)"
+    (pointermove)="move($event)"
+    (pointerup)="up()"
+    (pointercancel)="cancelDrag()"
+  >
+    @for (s of shelves(); track s.id) {
+      <rect
+        class="shelf"
+        [class.target]="store.placing()"
+        [attr.data-level]="s.id"
+        [attr.x]="s.x" [attr.y]="s.top" [attr.width]="s.w" [attr.height]="s.bottom - s.top"
+        role="button"
+        tabindex="0"
+        [attr.aria-label]="s.name"
+        (keydown.enter)="placeOn(s.id)"
+      />
+    }
+    @for (s of shapes(); track s.id) {
+      <g
+        class="box"
+        [class.dim]="searching() && !s.found"
+        [class.bad]="s.issues.length"
+        [attr.data-id]="s.id"
+        role="button"
+        tabindex="0"
+        [attr.aria-label]="'#' + s.item.number + ' ' + s.item.name + ', ' + s.shelf.name"
+        (keydown.enter)="store.selected.set(s.id)"
+      >
+        <rect [attr.x]="s.left" [attr.y]="s.top" [attr.width]="s.w" [attr.height]="s.h" rx="2" [style.fill]="'var(--box-' + s.item.color + ')'" />
+        <text [attr.x]="s.left + s.w / 2" [attr.y]="s.top + s.h / 2" [attr.font-size]="fontSize(s.w, s.h)" [style.fill]="'var(--ink-' + s.item.color + ')'">{{ s.item.number }}</text>
+      </g>
+    }
+    @for (s of shapes(); track s.id) {
+      @if (s.found || store.selected() === s.id) {
+        <rect class="outline" [class.found]="s.found" [attr.x]="s.left" [attr.y]="s.top" [attr.width]="s.w" [attr.height]="s.h" />
+      }
+    }
+  </svg>
+
+  @if (selected(); as s) {
+    <section class="card" data-testid="selected">
+      <h2>#{{ s.item.number }} {{ s.item.name }}</h2>
+      <p class="muted">{{ s.shelf.name }}</p>
+      @if (s.issues.includes('outside')) { <p class="warn">{{ t('frente.fondo') }}</p> }
+      @if (s.issues.includes('tooHigh')) { <p class="warn">{{ t('frente.alto') }}</p> }
+      @if (blocking()) { <p>{{ t('plano.encima', { list: blocking() }) }}</p> }
+      @if (under().length) {
+        <p class="row">
+          <span>{{ t('plano.debajo') }}</span>
+          @for (u of under(); track u.id) { <button type="button" class="chip" (click)="store.selected.set(u.id)">#{{ u.item.number }}</button> }
+        </p>
+      }
+      <div class="row">
+        <button type="button" class="btn" (click)="startPlacing(s.id)">{{ t('plano.mover') }}</button>
+        <button type="button" class="btn" (click)="rotate(s.id)"><app-ic name="refresh" />{{ t('plano.girar') }}</button>
+        <button type="button" class="btn" (click)="unplace(s.id)">{{ t('frente.sacar') }}</button>
+        <a class="btn pri" [routerLink]="['/bulto', s.id]">{{ t('plano.ficha') }}</a>
+      </div>
+    </section>
+  }
+
+  @if (unplaced().length && f.sections.length) {
+    <h2>{{ t('plano.sinColocar') }}</h2>
+    <div class="chips">
+      @for (i of unplaced(); track i.id) {
+        <button type="button" class="chip" [attr.aria-pressed]="store.placing() === i.id" (click)="startPlacing(i.id)">#{{ i.number }} {{ i.name }}</button>
+      }
+    </div>
+  }
+} @else {
+  <p role="alert">{{ t('mueble.noExiste') }}</p>
+}

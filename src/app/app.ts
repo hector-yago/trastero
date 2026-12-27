@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { backupDue } from './core/backup';
 import { Store } from './core/store';
 import { t } from './core/t';
@@ -25,6 +26,13 @@ export class App implements OnInit {
     { path: '/buscar', label: t('nav.buscar'), icon: 'search' },
     { path: '/ajustes', label: t('nav.ajustes'), icon: 'sliders' },
   ];
+
+  constructor() {
+    // «Toca dónde dejarlo» solo sigue activo entre el plano y los muebles.
+    inject(Router).events.pipe(takeUntilDestroyed()).subscribe((e) => {
+      if (e instanceof NavigationEnd && !/^\/(plano|mueble)/.test(e.urlAfterRedirects)) this.store.placing.set(null);
+    });
+  }
 
   ngOnInit(): void {
     void this.store.load();

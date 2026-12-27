@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Item } from '../core/doc';
 import { Store } from '../core/store';
+import { whereIs } from '../core/where';
 import { t } from '../core/t';
 import { Ic } from '../shared/ic';
 
@@ -32,7 +34,7 @@ type Filter = 'all' | 'unplaced' | 'placed';
             <span>
               <b>{{ i.name || t('tipos.' + i.kind) }}</b>
               <span class="muted">
-                {{ i.place ? t('bultos.enSuelo') : t('bultos.sinColocar') }} · {{ t('colores.' + i.color) }} · {{ t('bultos.cosas', { count: i.contents.length }) }}
+                {{ where(i) }} · {{ t('colores.' + i.color) }} · {{ t('bultos.cosas', { count: i.contents.length }) }}
               </span>
               @for (tag of i.tags; track tag) { <span class="badge">{{ tag }}</span> }
             </span>
@@ -62,6 +64,10 @@ export class ItemsPage {
       (i) => (this.filter() === 'all' || (this.filter() === 'placed') === !!i.place) && (!this.activeTag() || i.tags.includes(this.activeTag())),
     ),
   );
+
+  protected where(item: Item): string {
+    return whereIs(this.store.doc()!, item, this.store.solids());
+  }
 
   protected toggle(tag: string): void {
     this.activeTag.set(this.activeTag() === tag ? '' : tag);

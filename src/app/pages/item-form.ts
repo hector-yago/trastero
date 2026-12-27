@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { pickImageFile } from '../core/photos';
 import { COLORS, ColorKey, Content, ITEM_KINDS, Item, ItemKind, newId, nextNumber } from '../core/doc';
 import { Store } from '../core/store';
 import { t } from '../core/t';
 import { MAX_CM, MAX_NOTES, MAX_TEXT } from '../core/validate';
 import { Ic } from '../shared/ic';
+import { Photo } from '../shared/photo';
 
 const PRESETS = [
   { label: t('ficha.pequena'), w: 40, d: 30, h: 25 },
@@ -15,7 +17,7 @@ const PRESETS = [
 
 @Component({
   selector: 'app-item-form',
-  imports: [ReactiveFormsModule, RouterLink, Ic],
+  imports: [ReactiveFormsModule, RouterLink, Ic, Photo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-form.html',
   styles: `
@@ -26,6 +28,8 @@ const PRESETS = [
     .add { display: flex; gap: 8px; margin-bottom: 12px; }
     .add input { flex: 1; }
     .add input[type='number'] { flex: 0 0 72px; }
+    .photos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .photos > div { display: grid; gap: 4px; justify-items: center; }
     fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
     legend { color: var(--muted); font-size: 0.87rem; margin-bottom: 4px; }
   `,
@@ -56,6 +60,9 @@ export class ItemFormPage implements OnInit {
   protected readonly color = signal<ColorKey>('carton');
   protected readonly tags = signal<string[]>([]);
   protected readonly contents = signal<Content[]>([]);
+  protected readonly photos = signal<string[]>([]);
+  protected readonly busy = signal(false);
+  protected pick = pickImageFile;
   protected readonly error = signal('');
   protected readonly existing = signal<Item | null>(null);
   protected readonly missing = signal(false);
@@ -77,6 +84,7 @@ export class ItemFormPage implements OnInit {
     this.color.set(item?.color ?? 'carton');
     this.tags.set([...(item?.tags ?? [])]);
     this.contents.set((item?.contents ?? []).map((c) => ({ ...c })));
+    this.photos.set([...(item?.photos ?? [])]);
     this.error.set('');
     this.form.reset({
       number: item?.number ?? nextNumber(doc), kind: item?.kind ?? 'box', name: item?.name ?? '',
@@ -116,6 +124,19 @@ export class ItemFormPage implements OnInit {
     this.contents.update((list) => list.filter((_, i) => i !== index));
   }
 
+  protected async addPhoto(): Promise<void> {
+    const file = await this.pick();
+    if (!file) return;
+    this.busy.set(true);
+    const id = await this.store.addPhoto(file);
+    this.busy.set(false);
+    if (id) this.photos.update((list) => [...list, id]);
+  }
+
+  protected removePhoto(id: string): void {
+    this.photos.update((list) => list.filter((x) => x !== id));
+  }
+
   /** Guarda y devuelve el id del bulto, o null si no se pudo. */
   private async persist(): Promise<string | null> {
     this.error.set('');
@@ -134,7 +155,7 @@ export class ItemFormPage implements OnInit {
       const data: Item = {
         id, number: v.number, kind: v.kind, name: v.name.trim(), size: { w: Math.round(v.w), d: Math.round(v.d), h: Math.round(v.h) },
         color: this.color(), tags: this.tags(), contents: this.contents(), notes: v.notes.trim(),
-        place: doc.items.find((i) => i.id === id)?.place ?? null,
+        photos: this.photos(), place: doc.items.find((i) => i.id === id)?.place ?? null,
       };
       const index = doc.items.findIndex((i) => i.id === id);
       if (index < 0) doc.items.push(data);
@@ -154,6 +175,7 @@ export class ItemFormPage implements OnInit {
     this.color.set('carton');
     this.tags.set([]);
     this.contents.set([]);
+    this.photos.set([]);
     const { w, d, h, kind } = this.form.getRawValue();
     this.form.reset({ number: nextNumber(this.store.doc()!), kind, name: '', w, d, h, notes: '' });
     await this.router.navigate(['/bulto', 'nuevo'], { replaceUrl: true });

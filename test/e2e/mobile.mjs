@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { chromium, devices } from 'playwright-core';
+import { OLD_DOCS } from './old-docs.mjs';
 
 const ROOT = join(process.cwd(), 'dist', 'trastero', 'browser');
 const OUT = join(process.cwd(), 'e2e-out');
@@ -26,6 +27,31 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok 
 
 const channel = existsSync('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe') ? 'msedge' : 'chrome';
 const browser = await chromium.launch({ channel, headless: true });
+
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+// Datos guardados por una versión anterior: la app publicada los tiene que abrir sin perder nada.
+for (const [version, dbVersion, doc] of OLD_DOCS) {
+  const ctx = await browser.newContext({ ...devices['iPhone 14'] });
+  const page = await ctx.newPage();
+  await page.goto(URL_ + 'manifest.webmanifest');
+  await page.evaluate(([doc, dbVersion]) => new Promise((resolve, reject) => {
+    const req = indexedDB.open('trastero', dbVersion);
+    req.onupgradeneeded = () => ['doc', 'backups'].forEach((n) => req.result.createObjectStore(n));
+    req.onsuccess = () => {
+      const tx = req.result.transaction('doc', 'readwrite');
+      tx.objectStore('doc').put(doc, 'main');
+      tx.oncomplete = () => { req.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  }), [doc, dbVersion]);
+  await page.goto(URL_);
+  await page.waitForSelector('g.box');
+  await page.locator('nav a', { hasText: 'Bultos' }).tap();
+  await page.waitForSelector('a.entry');
+  check(`datos del esquema ${version} conservados`, (await page.locator('a.entry').count()) === 2);
+  await ctx.close();
+}
 
 for (const scheme of ['light', 'dark']) {
   const ctx = await browser.newContext({ ...devices['iPhone 14'], colorScheme: scheme, serviceWorkers: 'allow' });
@@ -114,6 +140,27 @@ for (const scheme of ['light', 'dark']) {
     check(`[${scheme}] ${name} con controles ≥ 44 px`, small.length === 0, JSON.stringify(small));
     await shot(name.toLowerCase() + '-pestana');
   }
+
+  // Baldas: meter los libros en la estantería, con una foto.
+  await tab('Bultos');
+  await page.locator('a.entry', { hasText: 'Libros' }).tap();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Añadir foto' }).tap()]);
+  await chooser.setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await page.waitForSelector('app-photo img');
+  check(`[${scheme}] foto añadida`, true);
+  await page.getByRole('button', { name: 'Colocar en el plano' }).tap();
+  await page.locator('a.btn', { hasText: 'En Estantería' }).tap();
+  await page.waitForSelector('svg.front [data-level]');
+  await page.locator('svg.front [data-level]').nth(1).tap();
+  await page.waitForSelector('svg.front g.box');
+  check(`[${scheme}] bulto en una balda`, (await page.locator('[data-testid=selected]').innerText()).includes('balda 2'));
+  await shot('frente');
+  await page.locator('a.btn', { hasText: 'Al plano' }).tap();
+  await page.waitForSelector('text=Estantería · 1');
+  await page.getByRole('button', { name: 'Alzado de la pared de Abajo' }).tap();
+  await page.waitForSelector('app-elevation g.box');
+  await shot('alzado');
+  await page.getByRole('button', { name: 'Planta' }).tap();
 
   // Sin conexión, con el service worker ya instalado.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));

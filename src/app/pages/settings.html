@@ -28,7 +28,7 @@
   <p class="muted">{{ t('ajustes.muebles.nota') }}</p>
   <ul class="list">
     @for (f of furniture(); track f.id) {
-      <li><a class="entry" [routerLink]="['/mueble', f.id]"><span><b>{{ f.name }}</b><span class="muted">{{ f.size.w }} × {{ f.size.d }} × {{ f.size.h }} cm</span></span></a></li>
+      <li><a class="entry" [routerLink]="['/mueble', f.id, 'editar']"><span><b>{{ f.name }}</b><span class="muted">{{ f.size.w }} × {{ f.size.d }} × {{ f.size.h }} cm</span></span></a></li>
     }
   </ul>
   <div class="row">

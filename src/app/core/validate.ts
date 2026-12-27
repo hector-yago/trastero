@@ -2,7 +2,7 @@
  * Saneado del documento leído del almacén o de una copia: es dato no fiable. Se descarta solo lo
  * irrecuperable y se conserva el resto.
  */
-import { COLORS, DOC_VERSION, Doc, FURNITURE_KINDS, Furniture, ITEM_KINDS, Item, Place, Size, WALLS, newId } from './doc';
+import { COLORS, DOC_VERSION, Doc, FURNITURE_KINDS, Furniture, ITEM_KINDS, Item, Place, Section, Size, WALLS, dropOrphans, newId } from './doc';
 
 export class DocError extends Error {
   constructor(readonly code: 'format' | 'newer') {
@@ -13,6 +13,7 @@ export class DocError extends Error {
 export const MAX_CM = 2000;
 export const MAX_TEXT = 100;
 export const MAX_NOTES = 2000;
+export const PHOTO_ID = /^[0-9a-f-]{36}$/;
 
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : {});
@@ -36,8 +37,17 @@ const id = (v: unknown, seen: Set<string>): string => {
 const place = (v: unknown): Place | null => {
   if (!v || typeof v !== 'object') return null;
   const p = obj(v);
-  return { x: num(p['x'], 0), y: num(p['y'], 0), rotated: p['rotated'] === true, seq: num(p['seq'], 1, 1, 1e9) };
+  return { level: text(p['level']), x: num(p['x'], 0), y: num(p['y'], 0), rotated: p['rotated'] === true, seq: num(p['seq'], 1, 1, 1e9) };
 };
+
+const sections = (v: unknown, seen: Set<string>): Section[] =>
+  list(v).slice(0, 8).map((value) => {
+    const s = obj(value);
+    return {
+      id: id(s['id'], seen), w: num(s['w'], 50, 10),
+      levels: list(s['levels']).slice(0, 20).map((l) => ({ id: id(obj(l)['id'], seen), h: num(obj(l)['h'], 40, 5) })),
+    };
+  });
 
 /** Lanza `DocError` si no es un documento de la app o es de una versión más reciente. */
 export function sanitizeDoc(raw: unknown): Doc {
@@ -55,7 +65,7 @@ export function sanitizeDoc(raw: unknown): Doc {
     const f = obj(v);
     return {
       id: id(f['id'], seen), kind: oneOf(f['kind'], FURNITURE_KINDS, 'obstacle'), name: text(f['name']),
-      size: size(f['size']), x: num(f['x'], 0), y: num(f['y'], 0), rotated: f['rotated'] === true,
+      size: size(f['size']), x: num(f['x'], 0), y: num(f['y'], 0), rotated: f['rotated'] === true, sections: sections(f['sections'], seen),
     };
   });
 
@@ -74,11 +84,12 @@ export function sanitizeDoc(raw: unknown): Doc {
       contents: list(i['contents'])
         .map((c) => ({ name: text(obj(c)['name']).trim(), qty: num(obj(c)['qty'], 1, 1, 9999) }))
         .filter((c) => c.name),
-      notes: text(i['notes'], MAX_NOTES), place: place(i['place']),
+      notes: text(i['notes'], MAX_NOTES),
+      photos: list(i['photos']).filter((p): p is string => typeof p === 'string' && PHOTO_ID.test(p)), place: place(i['place']),
     };
   });
 
-  return {
+  const doc: Doc = {
     version: DOC_VERSION,
     room: {
       w: num(r['w'], 250, 50), d: num(r['d'], 200, 50), h: num(r['h'], 250, 50), measured: r['measured'] === true,
@@ -90,4 +101,6 @@ export function sanitizeDoc(raw: unknown): Doc {
     createdAt: text(d['createdAt']),
     lastBackupAt: text(d['lastBackupAt']),
   };
+  dropOrphans(doc);
+  return doc;
 }

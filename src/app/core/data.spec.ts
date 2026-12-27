@@ -56,8 +56,9 @@ describe('documento', () => {
 
   it('aplica las migraciones en orden sin tocar el original', () => {
     const raw = { ...newDoc(), items: [] };
-    const result = migrateDoc(raw, [{ to: 2, up: (d) => { d['createdAt'] = 'migrado'; } }], 2);
-    expect(result).toMatchObject({ from: 1, migrated: true });
+    const next = DOC_VERSION + 1;
+    const result = migrateDoc(raw, [{ to: next, up: (d) => { d['createdAt'] = 'migrado'; } }], next);
+    expect(result).toMatchObject({ from: DOC_VERSION, migrated: true });
     expect(result.doc.createdAt).toBe('migrado');
     expect(raw.createdAt).not.toBe('migrado');
   });

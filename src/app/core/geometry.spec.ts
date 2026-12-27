@@ -1,5 +1,5 @@
 import { at, emptyRoom, item } from '../testing';
-import { blockers, footprint, issues, layout, overlaps, snap, supports } from './geometry';
+import { blockers, footprint, issues, layout, overlaps, snap } from './geometry';
 
 describe('geometría', () => {
   it('gira la huella y no cuenta como solape tocarse', () => {
@@ -22,13 +22,11 @@ describe('geometría', () => {
     expect(blockers(solids, 'i1').sort()).toEqual(['i2', 'i3']);
     expect(blockers(solids, 'i4')).toEqual([]);
     expect(blockers(solids, 'i5')).toEqual([]);
-    expect(supports(doc, solids, 'i2')).toEqual(['i1']);
-    expect(supports(doc, solids, 'i1')).toEqual([]);
   });
 
   it('un bulto sobre un mueble descansa encima de él', () => {
     const doc = emptyRoom([item(1, { place: at(0, 0, 1) })]);
-    doc.furniture = [{ id: 'f', kind: 'wardrobe', name: 'Armario', size: { w: 100, d: 55, h: 200 }, x: 0, y: 0, rotated: false }];
+    doc.furniture = [{ id: 'f', kind: 'wardrobe', name: 'Armario', size: { w: 100, d: 55, h: 200 }, x: 0, y: 0, rotated: false, sections: [] }];
     const solid = layout(doc).get('i1')!;
     expect(solid.z).toBe(200);
     expect(issues(solid, { w: 250, d: 200, h: 220 })).toEqual(['tooHigh']);

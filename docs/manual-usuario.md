@@ -4,5 +4,8 @@
 2. **Muebles:** arrastra la estantería y el armario en el plano; toca uno para girarlo o cambiar su tamaño.
 3. **Bultos:** pestaña Bultos → botón +. Pon nombre, medidas, color, etiquetas y lo que hay dentro. «Guardar y crear otro» para meter varios seguidos.
 4. **Colocar:** «Colocar en el plano» y toca el sitio, o arrástralo. Soltarlo sobre otro lo apila. «Deshacer» revierte el último cambio.
-5. **Buscar:** escribe en el plano o en la pestaña Buscar («adornos navidad», «#12»). Se ilumina el bulto y se indica qué tiene encima.
-6. **Copia:** Ajustes → Crear copia, y guárdala en Archivos o iCloud.
+5. **Estantería y armario:** tócalos en el plano → «Abrir». Arrastra entre baldas o elige un bulto y toca la balda. Sus huecos y alturas se cambian en «Editar mueble».
+6. **Alturas:** los botones de flechas sobre el plano muestran cada pared de frente.
+7. **Fotos:** en la ficha del bulto, «Añadir foto» (cámara o fototeca).
+8. **Buscar:** escribe en el plano o en la pestaña Buscar («adornos navidad», «#12»). Se ilumina el bulto y se indica qué tiene encima.
+9. **Copia:** Ajustes → Crear copia, y guárdala en Archivos o iCloud.

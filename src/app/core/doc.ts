@@ -7,12 +7,20 @@ export const WALLS: readonly Wall[] = ['north', 'south', 'east', 'west'];
 export interface Door { wall: Wall; offset: number; width: number }
 export interface Room extends Size { measured: boolean; door: Door }
 
-/** Posición en planta (esquina superior izquierda). `seq` ordena el apilado: el mayor queda encima. */
-export interface Place { x: number; y: number; rotated: boolean; seq: number }
+/**
+ * Dónde está un bulto: `level` vacío = suelo del trastero (x, y en planta); si no, la balda con ese id
+ * (x desde su lado izquierdo). `seq` ordena el apilado: el mayor queda encima.
+ */
+export interface Place { level: string; x: number; y: number; rotated: boolean; seq: number }
+
+/** Las baldas van de abajo arriba; `h` es el hueco libre de cada una. */
+export interface Level { id: string; h: number }
+/** Columna de un mueble (una estantería tiene una; un armario, varias). */
+export interface Section { id: string; w: number; levels: Level[] }
 
 export type FurnitureKind = 'shelf' | 'wardrobe' | 'obstacle';
 export const FURNITURE_KINDS: readonly FurnitureKind[] = ['shelf', 'wardrobe', 'obstacle'];
-export interface Furniture { id: string; kind: FurnitureKind; name: string; size: Size; x: number; y: number; rotated: boolean }
+export interface Furniture { id: string; kind: FurnitureKind; name: string; size: Size; x: number; y: number; rotated: boolean; sections: Section[] }
 
 export type ItemKind = 'box' | 'suitcase' | 'bag' | 'loose';
 export const ITEM_KINDS: readonly ItemKind[] = ['box', 'suitcase', 'bag', 'loose'];
@@ -32,11 +40,13 @@ export interface Item {
   tags: string[];
   contents: Content[];
   notes: string;
+  /** Identificadores de las fotos guardadas aparte. */
+  photos: string[];
   place: Place | null;
 }
 
 /** Versión del esquema. Cada cambio de forma exige una migración nueva en `migrations.ts`. */
-export const DOC_VERSION = 1;
+export const DOC_VERSION = 2;
 
 export interface Doc {
   version: number;
@@ -51,14 +61,28 @@ export interface Doc {
 
 export const newId = (): string => crypto.randomUUID();
 
+/** Huecos con los que nace un mueble, repartidos según su tamaño. */
+export function defaultSections(kind: FurnitureKind, size: Size): Section[] {
+  if (kind === 'obstacle') return [];
+  const column = (w: number, levels: number): Section => ({
+    id: newId(), w, levels: Array.from({ length: levels }, () => ({ id: newId(), h: Math.floor(size.h / levels) })),
+  });
+  if (kind === 'shelf') return [column(size.w, 4)];
+  const half = Math.floor(size.w / 2);
+  return [column(half, 3), column(size.w - half, 2)];
+}
+
+const piece = (kind: FurnitureKind, name: string, size: Size, x: number): Furniture =>
+  ({ id: newId(), kind, name, size, x, y: 0, rotated: false, sections: defaultSections(kind, size) });
+
 /** Documento inicial: medidas orientativas (marcadas «sin medir») con la estantería y el armario. */
 export function newDoc(now = new Date()): Doc {
   return {
     version: DOC_VERSION,
     room: { w: 250, d: 200, h: 250, measured: false, door: { wall: 'south', offset: 85, width: 80 } },
     furniture: [
-      { id: newId(), kind: 'shelf', name: 'Estantería', size: { w: 90, d: 40, h: 180 }, x: 0, y: 0, rotated: false },
-      { id: newId(), kind: 'wardrobe', name: 'Armario', size: { w: 100, d: 55, h: 200 }, x: 150, y: 0, rotated: false },
+      piece('shelf', 'Estantería', { w: 90, d: 40, h: 180 }, 0),
+      piece('wardrobe', 'Armario', { w: 100, d: 55, h: 200 }, 150),
     ],
     items: [],
     lastNumber: 0,
@@ -72,3 +96,22 @@ export function nextNumber(doc: Doc): number {
 }
 
 export const nextSeq = (doc: Doc): number => doc.items.reduce((m, i) => Math.max(m, i.place?.seq ?? 0), 0) + 1;
+
+export interface LevelRef { furniture: Furniture; section: Section; level: Level; sectionIndex: number; levelIndex: number }
+
+export function findLevel(doc: Doc, levelId: string): LevelRef | null {
+  for (const furniture of doc.furniture) {
+    for (const [sectionIndex, section] of furniture.sections.entries()) {
+      const levelIndex = section.levels.findIndex((l) => l.id === levelId);
+      if (levelIndex >= 0) return { furniture, section, level: section.levels[levelIndex], sectionIndex, levelIndex };
+    }
+  }
+  return null;
+}
+
+/** Los bultos cuya balda ya no existe pasan a «sin colocar». Modifica el documento. */
+export function dropOrphans(doc: Doc): void {
+  for (const item of doc.items) {
+    if (item.place?.level && !findLevel(doc, item.place.level)) item.place = null;
+  }
+}

@@ -17,11 +17,26 @@
 
 @if (placingItem(); as p) {
   <div class="banner" role="status">
-    {{ t('plano.tocaDestino', { number: p.number }) }}
-    <button type="button" class="btn" (click)="store.placing.set(null)">{{ t('plano.cancelar') }}</button>
+    <span>{{ t('plano.tocaDestino', { number: p.number }) }}</span>
+    <span class="row">
+      @for (f of doc().furniture; track f.id) {
+        @if (f.sections.length) { <a class="btn" [routerLink]="['/mueble', f.id]">{{ t('plano.en', { name: f.name }) }}</a> }
+      }
+      <button type="button" class="btn" (click)="store.placing.set(null)">{{ t('plano.cancelar') }}</button>
+    </span>
   </div>
 }
 
+<div class="seg" role="group" [attr.aria-label]="t('plano.vista')">
+  <button type="button" [attr.aria-pressed]="!wall()" (click)="wall.set(null)">{{ t('plano.planta') }}</button>
+  @for (w of walls; track w) {
+    <button type="button" [attr.aria-pressed]="wall() === w" [attr.aria-label]="t('plano.alzado', { wall: t('paredes.' + w) })" (click)="wall.set(w)">{{ t('paredesCortas.' + w) }}</button>
+  }
+</div>
+
+@if (wall(); as w) {
+  <app-elevation [wall]="w" />
+} @else {
 <svg
   #plan
   class="plan"
@@ -46,16 +61,16 @@
     <g
       class="furniture"
       [class.obstacle]="s.f.kind === 'obstacle'"
-      [class.dim]="searching()"
+      [class.dim]="searching() && !s.found"
       [class.bad]="s.outside"
       [attr.data-id]="s.id"
       role="button"
       tabindex="0"
-      [attr.aria-label]="s.f.name"
+      [attr.aria-label]="s.count ? s.f.name + ', ' + t('plano.guardados', { count: s.count }) : s.f.name"
       (keydown.enter)="select(s.id)"
     >
       <rect [attr.x]="s.x" [attr.y]="s.y" [attr.width]="s.w" [attr.height]="s.d" rx="2" />
-      <text [attr.x]="s.x + s.w / 2" [attr.y]="s.y + s.d / 2" font-size="11">{{ s.f.name }}</text>
+      <text [attr.x]="s.x + s.w / 2" [attr.y]="s.y + s.d / 2" font-size="11">{{ s.f.name }}{{ s.count ? ' · ' + s.count : '' }}</text>
     </g>
   }
 
@@ -79,6 +94,7 @@
     <rect class="outline" [class.found]="o.found" [attr.x]="o.x" [attr.y]="o.y" [attr.width]="o.w" [attr.height]="o.d" rx="3" />
   }
 </svg>
+}
 
 @if (selectedItem(); as s) {
   <section class="card" data-testid="selected">
@@ -107,7 +123,8 @@
     <p class="muted">{{ f.size.w }} × {{ f.size.d }} × {{ f.size.h }} cm</p>
     <div class="row">
       <button type="button" class="btn" (click)="rotate(f.id)"><app-ic name="refresh" />{{ t('plano.girar') }}</button>
-      <a class="btn pri" [routerLink]="['/mueble', f.id]">{{ t('plano.editar') }}</a>
+      @if (f.sections.length) { <a class="btn pri" [routerLink]="['/mueble', f.id]">{{ t('plano.abrir') }}</a> }
+      <a class="btn" [routerLink]="['/mueble', f.id, 'editar']">{{ t('plano.editar') }}</a>
     </div>
   </section>
 }

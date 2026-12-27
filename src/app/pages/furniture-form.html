@@ -1,0 +1,41 @@
+<h1>{{ t('mueble.titulo') }}</h1>
+@if (furniture(); as f) {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <label class="field">{{ t('mueble.nombre') }}<input formControlName="name" autocomplete="off" /></label>
+    <div class="cols">
+      <label class="field">{{ t('ficha.largo') }}<input type="number" inputmode="numeric" formControlName="w" /></label>
+      <label class="field">{{ t('ficha.fondo') }}<input type="number" inputmode="numeric" formControlName="d" /></label>
+      <label class="field">{{ t('ficha.alto') }}<input type="number" inputmode="numeric" formControlName="h" /></label>
+    </div>
+
+    @if (f.kind !== 'obstacle') {
+      <h2>{{ t('mueble.columnas') }}</h2>
+      <p class="muted">{{ t('mueble.columnasNota') }}</p>
+      @for (s of sections(); track s.id; let n = $index) {
+        <section class="card">
+          <h2>{{ t('mueble.hueco', { n: n + 1 }) }}</h2>
+          <label class="field">{{ t('mueble.anchoHueco', { n: n + 1 }) }}<input type="number" inputmode="numeric" [value]="s.w" (input)="setWidth(n, $any($event.target).value)" /></label>
+          @for (l of topDown(s); track l.id) {
+            <div class="level">
+              <input type="number" inputmode="numeric" [attr.aria-label]="t('mueble.balda', { level: l.number, n: n + 1 })" [value]="l.h" (input)="setHeight(n, l.id, $any($event.target).value)" />
+              <button type="button" class="btn danger" [attr.aria-label]="t('mueble.quitarBalda', { level: l.number, n: n + 1 })" (click)="removeLevel(n, l.id)">×</button>
+            </div>
+          }
+          <div class="row">
+            <button type="button" class="btn" (click)="addLevel(n)">{{ t('mueble.anadirBalda') }}</button>
+            <button type="button" class="btn danger" (click)="removeSection(n)">{{ t('mueble.quitarHueco') }}</button>
+          </div>
+        </section>
+      }
+      <p><button type="button" class="btn" (click)="addSection()">{{ t('mueble.anadirHueco') }}</button></p>
+    }
+
+    @if (error()) { <p class="warn" role="alert">{{ error() }}</p> }
+    <div class="row">
+      <button type="submit" class="btn pri">{{ t('mueble.guardar') }}</button>
+      <button type="button" class="btn danger" (click)="remove()">{{ t('mueble.eliminar') }}</button>
+    </div>
+  </form>
+} @else {
+  <p role="alert">{{ t('mueble.noExiste') }}</p>
+}

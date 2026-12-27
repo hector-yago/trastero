@@ -1,12 +1,13 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { APP_VERSION } from '../version';
-import { ParsedBackup, buildBackup, parseBackup } from './backup';
-import { Doc, newDoc } from './doc';
+import { ParsedBackup, Photos, buildBackup, parseBackup } from './backup';
+import { Doc, newDoc, newId } from './doc';
 import { deliverFile } from './files';
 import { layout } from './geometry';
 import { migrateDoc } from './migrations';
+import { processPhoto } from './photos';
 import { search } from './search';
-import { DocStorage, IdbStorage } from './storage';
+import { DocStorage, IdbStorage, StoredPhoto } from './storage';
 import { t } from './t';
 
 const KEEP_BACKUPS = 7;
@@ -23,6 +24,8 @@ export class Store {
   private readonly history: Doc[] = [];
   private backupDay = '';
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Sustituible en pruebas: el navegador de test no decodifica imágenes. */
+  resize: (file: Blob) => Promise<StoredPhoto> = processPhoto;
 
   readonly doc = this.state.asReadonly();
   readonly loadError = signal('');
@@ -60,6 +63,7 @@ export class Store {
         this.state.set(doc);
       }
       this.persisted.set((await navigator.storage?.persist?.()) ?? null);
+      await this.dropUnusedPhotos();
     } catch (e) {
       this.loadError.set(this.message(e));
     }
@@ -107,7 +111,12 @@ export class Store {
     await this.run(async () => {
       const now = new Date();
       const doc = { ...this.current(), lastBackupAt: now.toISOString() };
-      const bytes = await buildBackup(doc, APP_VERSION, now);
+      const photos: Photos = new Map();
+      for (const id of doc.items.flatMap((i) => i.photos)) {
+        const photo = await this.storage.getPhoto(id);
+        if (photo) photos.set(id, photo);
+      }
+      const bytes = await buildBackup(doc, APP_VERSION, now, photos);
       const name = `trastero-${now.toISOString().slice(0, 10)}.zip`;
       const delivery = await deliverFile(new File([bytes as BlobPart], name, { type: 'application/zip' }), name);
       if (!delivery) return;
@@ -129,14 +138,42 @@ export class Store {
   }
 
   /** Sustituye todos los datos, guardando antes una copia automática de lo actual. */
-  replace(doc: Doc): Promise<boolean> {
+  replace(doc: Doc, photos: Photos = new Map()): Promise<boolean> {
     return this.run(async () => {
       await this.autoBackup('antes-de-restaurar', this.current());
+      for (const [id, photo] of photos) await this.storage.putPhoto(id, photo);
       await this.storage.save(doc);
       this.history.length = 0;
       this.state.set(doc);
       this.notify(t('ajustes.copia.restaurada'));
     });
+  }
+
+  /** Reduce y guarda una foto; devuelve su identificador para anotarlo en el bulto. */
+  async addPhoto(file: Blob): Promise<string | null> {
+    try {
+      const { full, thumb } = await this.resize(file);
+      const id = newId();
+      await this.storage.putPhoto(id, { full, thumb });
+      return id;
+    } catch (e) {
+      this.notify(e instanceof Error && e.message ? e.message : t('errores.general'), true);
+      return null;
+    }
+  }
+
+  photo(id: string): Promise<StoredPhoto | null> {
+    return this.storage.getPhoto(id);
+  }
+
+  /** Borra las fotos que no usa ni el documento ni ninguna copia automática. */
+  private async dropUnusedPhotos(): Promise<void> {
+    const ids = await this.storage.photoIds();
+    if (!ids.length) return;
+    const docs: unknown[] = [this.current()];
+    for (const name of await this.storage.backupNames()) docs.push(await this.storage.getBackup(name));
+    const used = JSON.stringify(docs);
+    for (const id of ids) if (!used.includes(id)) await this.storage.deletePhoto(id);
   }
 
   backupNames(): Promise<string[]> {

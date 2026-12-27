@@ -5,10 +5,11 @@ PWA para iPhone que dice qué hay en el trastero y dónde está. Sin nube ni ser
 ## Qué hace
 - Plano del trastero con medidas editables, puerta, estantería, armario y huecos ocupados.
 - Bultos numerados con medidas, color, etiquetas y lista de contenido; se colocan arrastrando o tocando el destino y se apilan.
+- Frente de estantería y armario con sus huecos y baldas editables, alzado de cada pared y fotos por bulto.
 - Buscador que ilumina en el plano el bulto y dice cuáles tiene encima.
 - Copia de seguridad ZIP, copias automáticas y tema claro/oscuro. Funciona sin conexión.
 
-Todavía **no** hace: colocar bultos dentro de las baldas de la estantería o del armario, fotos, QR ni vista 3D.
+Todavía **no** hace: etiquetas QR ni vista 3D.
 
 ## Requisitos
 Node 22.

@@ -82,6 +82,21 @@
       </div>
     </fieldset>
 
+    <fieldset>
+      <legend>{{ t('ficha.fotos') }}</legend>
+      @if (photos().length) {
+        <div class="photos">
+          @for (p of photos(); track p; let i = $index) {
+            <div>
+              <app-photo [id]="p" [alt]="t('ficha.foto', { n: i + 1 })" />
+              <button type="button" class="btn danger" [attr.aria-label]="t('ficha.quitarFoto', { n: i + 1 })" (click)="removePhoto(p)"><app-ic name="trash" /></button>
+            </div>
+          }
+        </div>
+      }
+      <p><button type="button" class="btn" [disabled]="busy()" (click)="addPhoto()"><app-ic name="plus" />{{ t('ficha.anadirFoto') }}</button></p>
+    </fieldset>
+
     <label class="field">{{ t('ficha.notas') }}<textarea formControlName="notes" rows="3"></textarea></label>
 
     @if (error()) { <p class="warn" role="alert">{{ error() }}</p> }

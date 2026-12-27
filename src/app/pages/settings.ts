@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ParsedBackup } from '../core/backup';
-import { FURNITURE_KINDS, FurnitureKind, WALLS, Wall, newId } from '../core/doc';
+import { FURNITURE_KINDS, FurnitureKind, WALLS, Wall, defaultSections, newId } from '../core/doc';
 import { pickFile } from '../core/files';
 import { Store } from '../core/store';
 import { t } from '../core/t';
@@ -101,7 +101,8 @@ export class SettingsPage implements OnInit {
 
   protected async addFurniture(kind: FurnitureKind): Promise<void> {
     await this.store.change((doc) => {
-      doc.furniture.push({ id: newId(), kind, name: t('muebles.' + kind), size: { ...NEW_SIZE[kind] }, x: 0, y: 0, rotated: false });
+      const size = { ...NEW_SIZE[kind] };
+      doc.furniture.push({ id: newId(), kind, name: t('muebles.' + kind), size, x: 0, y: 0, rotated: false, sections: defaultSections(kind, size) });
     });
   }
 
@@ -121,7 +122,7 @@ export class SettingsPage implements OnInit {
 
   protected async restore(): Promise<void> {
     const p = this.preview();
-    if (!p || !(await this.store.replace(p.doc))) return;
+    if (!p || !(await this.store.replace(p.doc, p.photos))) return;
     this.preview.set(null);
     this.fill();
     await this.refreshAuto();

@@ -87,7 +87,28 @@ describe('Store', () => {
     await idb.putBackup('b', 1);
     expect(await idb.backupNames()).toEqual(['b']);
     expect(await idb.getBackup('b')).toBe(1);
+    await idb.putPhoto('p', { full: new Blob(['a']), thumb: new Blob(['b']) });
+    expect(await idb.photoIds()).toEqual(['p']);
+    expect(await idb.getPhoto('p')).not.toBeNull();
+    await idb.deletePhoto('p');
+    expect(await idb.getPhoto('p')).toBeNull();
     await idb.deleteBackup('b');
     expect(await idb.getBackup('b')).toBeNull();
+  });
+});
+
+describe('Store: fotos', () => {
+  it('al arrancar borra solo las fotos que no usa ni el documento ni las copias', async () => {
+    TestBed.configureTestingModule({});
+    const store = TestBed.inject(Store);
+    const storage = new MemoryStorage();
+    const blob = new Blob(['x']);
+    const [used, inBackup, orphan] = ['a', 'b', 'c'].map((c) => c.repeat(36));
+    for (const id of [used, inBackup, orphan]) await storage.putPhoto(id, { full: blob, thumb: blob });
+    storage.saved = emptyRoom([item(1, { photos: [used] })]);
+    storage.backups.set('1-diaria', emptyRoom([item(1, { photos: [inBackup] })]));
+    store.useStorage(storage);
+    await store.load();
+    expect((await storage.photoIds()).sort()).toEqual([used, inBackup]);
   });
 });

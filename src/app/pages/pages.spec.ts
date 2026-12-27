@@ -4,7 +4,8 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { App } from '../app';
 import { MemoryStorage } from '../core/storage';
 import { Store } from '../core/store';
-import { at, emptyRoom, item } from '../testing';
+import { at, emptyRoom, item, shelf } from '../testing';
+import { FrontPage } from './front';
 import { FurnitureFormPage } from './furniture-form';
 import { ItemFormPage } from './item-form';
 import { ItemsPage } from './items';
@@ -165,7 +166,7 @@ describe('Plano', () => {
 
   it('marca y sigue mostrando lo que queda fuera al reducir medidas', async () => {
     const doc = emptyRoom([item(1, { place: at(400, 0, 1) })]);
-    doc.furniture = [{ id: 'f', kind: 'shelf', name: 'Estantería', size: { w: 90, d: 40, h: 180 }, x: 0, y: 300, rotated: false }];
+    doc.furniture = [shelf(0, 300)];
     await plan(doc);
     expect(el(f).querySelector('svg.plan')!.getAttribute('viewBox')).toBe('-8 -8 456 356');
     expect(el(f).querySelectorAll('g.bad').length).toBe(2);
@@ -173,7 +174,7 @@ describe('Plano', () => {
 
   it('mueve y gira muebles', async () => {
     const doc = emptyRoom();
-    doc.furniture = [{ id: 'f', kind: 'shelf', name: 'Estantería', size: { w: 90, d: 40, h: 180 }, x: 0, y: 0, rotated: false }];
+    doc.furniture = [shelf()];
     doc.room.door = { wall: 'east', offset: 10, width: 80 };
     await plan(doc);
     pointer('pointerdown', 10, 10, 'f');
@@ -264,7 +265,7 @@ describe('Ficha', () => {
 describe('Mueble', () => {
   it('cambia medidas y elimina', async () => {
     const doc = emptyRoom();
-    doc.furniture = [{ id: 'f', kind: 'shelf', name: 'Estantería', size: { w: 90, d: 40, h: 180 }, x: 0, y: 0, rotated: false }];
+    doc.furniture = [shelf()];
     await setup(doc);
     const f = await render(FurnitureFormPage, { id: 'f' });
     type(f, 'input[formControlName=w]', '120');
@@ -336,5 +337,154 @@ describe('Ajustes', () => {
   it('nombra las copias automáticas', () => {
     expect(backupLabel('20261227101500-antes-de-restaurar')).toBe('27/12/2026 10:15 UTC (antes de restaurar)');
     expect(backupLabel('rara')).toBe('rara');
+  });
+});
+
+describe('Frente de un mueble', () => {
+  let f: ComponentFixture<FrontPage>;
+
+  /** La estantería mide 180 de alto: la balda 1 va de y=135 a 180 y la 2 de y=90 a 135. */
+  async function front(): Promise<void> {
+    const doc = emptyRoom([item(1, { name: 'Adornos', place: at(0, 0, 1, false, 'l1') }), item(2, { place: at(0, 0, 2, false, 'l1') }), item(3, { name: 'Libros' })]);
+    doc.furniture = [shelf()];
+    await setup(doc);
+    f = TestBed.createComponent(FrontPage);
+    f.componentRef.setInput('id', 'f');
+    (f.componentInstance as unknown as { toFront: (x: number, y: number) => object }).toFront = (x, y) => ({ x, y });
+    await f.whenStable();
+  }
+
+  async function pointer(kind: string, x: number, y: number, target = ''): Promise<void> {
+    const node = el(f).querySelector(target ? `[data-id="${target}"] rect` : 'svg.front')!;
+    node.dispatchEvent(new MouseEvent(kind, { clientX: x, clientY: y, bubbles: true }));
+    await settle(f);
+  }
+
+  it('selecciona, avisa de lo de encima y arrastra a otra balda', async () => {
+    await front();
+    await pointer('pointerdown', 10, 160, 'i1');
+    await pointer('pointerup', 10, 160, 'i1');
+    expect(text(f)).toContain('Para sacarlo, mueve antes: #2');
+    await pointer('pointerdown', 10, 160, 'i1');
+    await pointer('pointermove', 60, 110);
+    await pointer('pointerup', 60, 110);
+    expect(byNumber(1).place).toMatchObject({ level: 'l2', x: 50 });
+    await click(f, 'Girar');
+    expect(byNumber(1).place!.rotated).toBe(true);
+    await click(f, 'Sacar del mueble');
+    expect(byNumber(1).place).toBeNull();
+  });
+
+  it('soltar fuera de las baldas no mueve nada y tocar el vacío deselecciona', async () => {
+    await front();
+    await pointer('pointerdown', 10, 140, 'i2');
+    await pointer('pointermove', 10, 10);
+    await pointer('pointerup', 10, 10);
+    expect(byNumber(2).place).toMatchObject({ level: 'l1' });
+    await pointer('pointerdown', 10, 10, 'i2');
+    await pointer('pointermove', 90, 90);
+    await pointer('pointercancel', 90, 90);
+    await pointer('pointerdown', 60, 20);
+    expect(store.selected()).toBeNull();
+  });
+
+  it('coloca tocando una balda, debajo elegible y con búsqueda', async () => {
+    await front();
+    await click(f, '#3 Libros');
+    await pointer('pointerdown', 10, 10);
+    expect(store.placing()).toBe('i3');
+    await pointer('pointerdown', 70, 100);
+    expect(byNumber(3).place).toMatchObject({ level: 'l2', x: 50 });
+    await click(f, 'Mover');
+    el(f).querySelector('[data-level="l1"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await settle(f);
+    expect(store.solids().get('i3')!.z).toBe(60);
+    await click(f, '#1');
+    expect(text(f)).toContain('balda 1');
+    store.query.set('adornos');
+    await settle(f);
+    expect(el(f).querySelectorAll('.outline.found').length).toBe(1);
+    await click(f, 'Quitar');
+  });
+
+  it('avisa si el mueble no existe', async () => {
+    await setup();
+    expect(text(await render(FrontPage, { id: 'zz' }))).toContain('ya no existe');
+  });
+});
+
+describe('Baldas, alzados y fotos', () => {
+  it('edita las baldas y deja sin colocar lo de las quitadas', async () => {
+    const doc = emptyRoom([item(1, { place: at(0, 0, 1, false, 'l2') })]);
+    doc.furniture = [shelf()];
+    await setup(doc);
+    const f = await render(FurnitureFormPage, { id: 'f' });
+    await click(f, 'Añadir hueco');
+    await click(f, 'Guardar');
+    expect(text(f)).toContain('mayor que el mueble');
+    type(f, 'input[formControlName=w]', '130');
+    type(f, 'input[aria-label="Alto de la balda 1 del hueco 1"]', '2');
+    await click(f, 'Guardar');
+    expect(text(f)).toContain('Revisa las medidas');
+    type(f, 'input[aria-label="Alto de la balda 1 del hueco 1"]', '40');
+    await click(f, 'Quitar la balda 2 del hueco 1');
+    await click(f, 'Añadir balda');
+    await click(f, 'Guardar');
+    const saved = store.doc()!.furniture[0];
+    expect(saved.sections.map((s) => s.levels.map((l) => l.h))).toEqual([[40, 30], [50]]);
+    expect(byNumber(1).place).toBeNull();
+    await click(f, 'Quitar hueco');
+  });
+
+  it('el plano cuenta lo guardado, ilumina el mueble y cambia a alzado', async () => {
+    const doc = emptyRoom([item(1, { name: 'Adornos', place: at(0, 0, 1, false, 'l1') }), item(2, { place: at(150, 100, 2) })]);
+    doc.furniture = [shelf()];
+    await setup(doc);
+    const f = await render(PlanPage);
+    expect(text(f)).toContain('Estantería · 1');
+    store.query.set('adornos');
+    await settle(f);
+    expect(el(f).querySelectorAll('.outline.found').length).toBe(1);
+    await click(f, 'Alzado de la pared de Abajo');
+    expect(el(f).querySelectorAll('app-elevation g').length).toBe(2);
+    el(f).querySelector('app-elevation g.box')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle(f);
+    expect(store.selected()).toBe('i2');
+    await click(f, 'Planta');
+    expect(el(f).querySelector('svg.plan')).not.toBeNull();
+  });
+
+  it('buscar algo guardado lleva al mueble', async () => {
+    const doc = emptyRoom([item(1, { name: 'Adornos', place: at(0, 0, 1, false, 'l1') })]);
+    doc.furniture = [shelf()];
+    await setup(doc);
+    store.query.set('adornos');
+    const f = await render(SearchPage);
+    expect(text(f)).toContain('Estantería, balda 1');
+    await click(f, 'Ver en el plano');
+    expect(navigate).toHaveBeenCalledWith(['/mueble', 'f']);
+  });
+
+  it('añade, muestra y quita fotos, y borra las que nadie usa', async () => {
+    URL.createObjectURL = () => 'blob:x';
+    URL.revokeObjectURL = () => undefined;
+    await setup();
+    const blob = new Blob(['x']);
+    store.resize = () => Promise.resolve({ full: blob, thumb: blob });
+    const f = await render(ItemFormPage, { id: 'i1' });
+    (f.componentInstance as unknown as { pick: () => Promise<Blob | null> }).pick = () => Promise.resolve(blob);
+    await click(f, 'Añadir foto');
+    await settle(f);
+    await click(f, 'Guardar');
+    const id = byNumber(1).photos[0];
+    expect(await store.photo(id)).not.toBeNull();
+    await settle(f);
+    await click(f, 'Ampliar Foto 1');
+    await settle(f);
+    await click(f, 'Cerrar foto');
+    await click(f, 'Quitar la foto 1');
+    store.resize = () => Promise.reject(new Error('La foto debe ser JPG o PNG'));
+    await click(f, 'Añadir foto');
+    expect(store.toast()?.text).toContain('JPG');
   });
 });

@@ -1,11 +1,12 @@
-/** Geometría pura del plano: huellas, apilado, límites y bloqueos. */
-import { Doc, Furniture, Item, Size } from './doc';
+/** Geometría pura: huellas, apilado (en el suelo y en cada balda), límites y bloqueos. */
+import { Doc, Furniture, Item, Size, findLevel } from './doc';
 
 export const GRID = 5;
 export const SNAP = 8;
 
 export interface Rect { x: number; y: number; w: number; d: number }
-export interface Solid extends Rect { id: string; z: number; h: number }
+/** `space` es '' para el suelo del trastero o el id de una balda; `z` es la altura dentro de él. */
+export interface Solid extends Rect { id: string; space: string; z: number; h: number }
 
 export const footprint = (size: Size, rotated: boolean): { w: number; d: number } =>
   rotated ? { w: size.d, d: size.w } : { w: size.w, d: size.d };
@@ -15,11 +16,11 @@ export const overlaps = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d;
 
 export const furnitureSolid = (f: Furniture): Solid =>
-  ({ id: f.id, x: f.x, y: f.y, ...footprint(f.size, f.rotated), z: 0, h: f.size.h });
+  ({ id: f.id, space: '', x: f.x, y: f.y, ...footprint(f.size, f.rotated), z: 0, h: f.size.h });
 
 /**
- * Posición 3D de los bultos colocados, por orden de colocación: cada uno descansa sobre lo más alto
- * que pisa (mueble u otro bulto colocado antes).
+ * Posición de los bultos colocados, por orden de colocación: cada uno descansa sobre lo más alto
+ * que pisa en su mismo espacio (en el suelo, también los muebles).
  */
 export function layout(doc: Doc): Map<string, Solid> {
   const below: Solid[] = doc.furniture.map(furnitureSolid);
@@ -28,8 +29,8 @@ export function layout(doc: Doc): Map<string, Solid> {
   for (const item of placed) {
     const p = item.place!;
     const rect = { x: p.x, y: p.y, ...footprint(item.size, p.rotated) };
-    const z = below.filter((s) => overlaps(s, rect)).reduce((m, s) => Math.max(m, s.z + s.h), 0);
-    const solid = { id: item.id, ...rect, z, h: item.size.h };
+    const z = below.filter((s) => s.space === p.level && overlaps(s, rect)).reduce((m, s) => Math.max(m, s.z + s.h), 0);
+    const solid = { id: item.id, space: p.level, ...rect, z, h: item.size.h };
     below.push(solid);
     result.set(item.id, solid);
   }
@@ -45,7 +46,7 @@ export function blockers(solids: Map<string, Solid>, id: string): string[] {
   while (pending.length) {
     const base = pending.pop()!;
     for (const s of solids.values()) {
-      if (s.id !== id && !found.has(s.id) && s.z >= base.z + base.h && overlaps(s, base)) {
+      if (s.id !== id && !found.has(s.id) && s.space === base.space && s.z >= base.z + base.h && overlaps(s, base)) {
         found.add(s.id);
         pending.push(s);
       }
@@ -54,21 +55,18 @@ export function blockers(solids: Map<string, Solid>, id: string): string[] {
   return [...found];
 }
 
-/** Sobre qué descansa directamente un bulto (ids de bultos o muebles). */
-export function supports(doc: Doc, solids: Map<string, Solid>, id: string): string[] {
-  const me = solids.get(id);
-  if (!me || me.z === 0) return [];
-  return [...doc.furniture.map(furnitureSolid), ...solids.values()]
-    .filter((s) => s.id !== id && s.z + s.h === me.z && overlaps(s, me))
-    .map((s) => s.id);
+/** Hueco disponible en un espacio. */
+export function bounds(doc: Doc, space: string): Size {
+  const ref = space ? findLevel(doc, space) : null;
+  return ref ? { w: ref.section.w, d: ref.furniture.size.d, h: ref.level.h } : doc.room;
 }
 
 export type Issue = 'outside' | 'tooHigh';
 
-export function issues(solid: Solid, room: Size): Issue[] {
+export function issues(solid: Rect & { z: number; h: number }, space: Size): Issue[] {
   const out: Issue[] = [];
-  if (solid.x < 0 || solid.y < 0 || solid.x + solid.w > room.w || solid.y + solid.d > room.d) out.push('outside');
-  if (solid.z + solid.h > room.h) out.push('tooHigh');
+  if (solid.x < 0 || solid.y < 0 || solid.x + solid.w > space.w || solid.y + solid.d > space.d) out.push('outside');
+  if (solid.z + solid.h > space.h) out.push('tooHigh');
   return out;
 }
 
@@ -85,11 +83,11 @@ const snapAxis = (value: number, size: number, max: number, edges: number[]): nu
   return Math.min(Math.max(snapped, 0), Math.max(max - size, 0));
 };
 
-/** Ajusta una posición arrastrada: dentro del trastero, pegada a paredes y cantos o a la rejilla. */
-export function snap(rect: Rect, room: Size, others: Rect[]): { x: number; y: number } {
+/** Ajusta una posición arrastrada: dentro del espacio, pegada a paredes y cantos o a la rejilla. */
+export function snap(rect: Rect, space: { w: number; d: number }, others: Rect[]): { x: number; y: number } {
   return {
-    x: snapAxis(rect.x, rect.w, room.w, others.flatMap((o) => [o.x, o.x + o.w])),
-    y: snapAxis(rect.y, rect.d, room.d, others.flatMap((o) => [o.y, o.y + o.d])),
+    x: snapAxis(rect.x, rect.w, space.w, others.flatMap((o) => [o.x, o.x + o.w])),
+    y: snapAxis(rect.y, rect.d, space.d, others.flatMap((o) => [o.y, o.y + o.d])),
   };
 }
 

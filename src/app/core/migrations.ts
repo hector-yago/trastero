@@ -1,13 +1,28 @@
-/**
- * Migraciones numeradas del documento (una por versión de esquema; una publicada no se edita).
- * Todavía no hay ninguna: la versión 1 es la inicial.
- */
-import { DOC_VERSION, Doc } from './doc';
+/** Migraciones numeradas del documento (una por versión de esquema; una publicada no se edita). */
+import { DOC_VERSION, Doc, FurnitureKind, Size, defaultSections } from './doc';
 import { DocError, sanitizeDoc } from './validate';
 
 export type RawDoc = Record<string, unknown> & { version: number };
 export interface Migration { to: number; up(doc: RawDoc): void }
-export const MIGRATIONS: Migration[] = [];
+type Loose = Record<string, unknown>;
+const rows = (v: unknown): Loose[] => (Array.isArray(v) ? v.filter((x): x is Loose => !!x && typeof x === 'object') : []);
+
+export const MIGRATIONS: Migration[] = [
+  {
+    // Baldas en los muebles, bultos dentro de ellas y fotos.
+    to: 2,
+    up(doc) {
+      for (const f of rows(doc['furniture'])) {
+        const size = f['size'] as Size | undefined;
+        if (size) f['sections'] ??= defaultSections(f['kind'] as FurnitureKind, size);
+      }
+      for (const i of rows(doc['items'])) {
+        i['photos'] ??= [];
+        if (i['place']) (i['place'] as Loose)['level'] ??= '';
+      }
+    },
+  },
+];
 
 /** Lleva un documento a la versión actual y lo sanea. No modifica el original. */
 export function migrateDoc(
